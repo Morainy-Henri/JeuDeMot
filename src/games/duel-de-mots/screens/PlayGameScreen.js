@@ -24,7 +24,9 @@ import DuelHeader from '../components/DuelHeader';
 import GameInput from '../components/GameInput';
 import Confetti from '../components/Confetti';
 import TopBar from '../../../shared/components/TopBar';
-import { sendMessage, setHandlers } from '../utils/networkService';
+import RoundIconButton from '../../../shared/components/RoundIconButton';
+import EndScreen from '../components/EndScreen';
+import { sendMessage, setHandlers, cleanup as disconnectNetwork } from '../utils/networkService';
 import { MESSAGE_TYPES } from '../utils/messageTypes';
 import { findLetterPositions, isWordMatch, normalizeWord } from '../utils/wordUtils';
 
@@ -43,6 +45,7 @@ export default function PlayGameScreen({ navigation }) {
 
   // ─── State rejouer ───────────────────────────────────────────
   const [restartRequested, setRestartRequested] = useState(false);
+  const [opponentLeft, setOpponentLeft] = useState(false);
 
   // ─── Store ───────────────────────────────────────────────────
   const {
@@ -107,6 +110,42 @@ export default function PlayGameScreen({ navigation }) {
     };
   }, []);
 
+  // ─── Navigation "propre" : réinitialise toute la pile ─────────
+  // (évite de réutiliser une ancienne instance d'écran avec un state périmé,
+  // qui est la cause du bug "Rejouer / Quitter ne marche pas")
+  const resetNavigationTo = useCallback(
+    (routeName, params) => {
+      navigation.reset({
+        index: 0,
+        routes: [{ name: routeName, params }],
+      });
+    },
+    [navigation]
+  );
+
+  // Empêche l'alerte "Déconnecté" de s'afficher quand on ferme
+  // nous-mêmes volontairement la connexion (quitter / partie terminée).
+  const intentionalDisconnect = useRef(false);
+
+  // ─── Quitter la partie proprement ─────────────────────────────
+  const leaveGame = useCallback(
+    (targetRoute = 'GameSelection', { notify = true } = {}) => {
+      intentionalDisconnect.current = true;
+      if (notify) sendMessage(MESSAGE_TYPES.PLAYER_LEFT);
+      disconnectNetwork();
+      resetGame();
+      resetNavigationTo(targetRoute);
+    },
+    [resetGame, resetNavigationTo]
+  );
+
+  // ─── Rejouer : relance une manche en gardant la connexion ─────
+  const restartMatch = useCallback(() => {
+    resetGameForReplay();
+    setRestartRequested(false);
+    resetNavigationTo('ChooseWord');
+  }, [resetGameForReplay, resetNavigationTo]);
+
   // ─── Bouton retour Android ───────────────────────────────────
   useFocusEffect(
     useCallback(() => {
@@ -119,11 +158,7 @@ export default function PlayGameScreen({ navigation }) {
             {
               text: 'Quitter',
               style: 'destructive',
-              onPress: () => {
-                sendMessage(MESSAGE_TYPES.PLAYER_LEFT);
-                resetGame();
-                navigation.navigate('Home');
-              },
+              onPress: () => leaveGame('Home'),
             },
           ]
         );
@@ -132,7 +167,7 @@ export default function PlayGameScreen({ navigation }) {
       BackHandler.addEventListener('hardwareBackPress', onBackPress);
       return () =>
         BackHandler.removeEventListener('hardwareBackPress', onBackPress);
-    }, [])
+    }, [leaveGame])
   );
 
   // ─── Handlers réseau ─────────────────────────────────────────
@@ -140,9 +175,13 @@ export default function PlayGameScreen({ navigation }) {
     setHandlers({
       onMessage: (message) => handleMessage(message),
       onDisconnection: () => {
+        if (intentionalDisconnect.current) {
+          // Déconnexion voulue par nous (quitter / fin de partie) : rien à faire.
+          intentionalDisconnect.current = false;
+          return;
+        }
         Alert.alert('Déconnecté', 'La connexion a été perdue.');
-        resetGame();
-        navigation.navigate('Home');
+        leaveGame('Home', { notify: false });
       },
     });
   }, [proposedLetters, revealedLetters, myWordRevealedLetters, opponentProposedLetters]);
@@ -229,7 +268,10 @@ export default function PlayGameScreen({ navigation }) {
       }
 
       case MESSAGE_TYPES.PLAYER_LEFT: {
-        Alert.alert('Victoire !', "L'adversaire a abandonné.");
+        // L'adversaire a quitté volontairement : on ne veut pas
+        // que le futur onDisconnection nous fasse aussi partir vers Home.
+        intentionalDisconnect.current = true;
+        setOpponentLeft(true);
         setWinner('player');
         break;
       }
@@ -252,8 +294,7 @@ export default function PlayGameScreen({ navigation }) {
               style: 'default',
               onPress: () => {
                 sendMessage(MESSAGE_TYPES.RESTART_ACCEPTED);
-                resetGameForReplay();
-                navigation.navigate('ChooseWord');
+                restartMatch();
               },
             },
           ]
@@ -262,18 +303,16 @@ export default function PlayGameScreen({ navigation }) {
       }
 
       case MESSAGE_TYPES.RESTART_ACCEPTED: {
-        resetGameForReplay();
-        navigation.navigate('ChooseWord');
+        restartMatch();
         break;
       }
 
       case MESSAGE_TYPES.RESTART_DECLINED: {
+        setRestartRequested(false);
         Alert.alert(
           'Refus',
           "L'adversaire ne veut pas rejouer."
         );
-        resetGame();
-        navigation.navigate('GameSelection');
         break;
       }
 
@@ -310,14 +349,18 @@ export default function PlayGameScreen({ navigation }) {
 
   // ─── Rejouer ─────────────────────────────────────────────────
   const handleRequestReplay = () => {
+    if (opponentLeft) {
+      Alert.alert('Impossible', "L'adversaire a quitté la partie.");
+      return;
+    }
     setRestartRequested(true);
     sendMessage(MESSAGE_TYPES.RESTART_REQUEST);
   };
 
   const handleGoHome = () => {
-    resetGame();
-    navigation.navigate('GameSelection');
+    leaveGame('GameSelection');
   };
+
 
   // ════════════════════════════════════════════════════════════
   // ÉCRAN DE FIN
@@ -326,130 +369,14 @@ export default function PlayGameScreen({ navigation }) {
     const iWon = winner === 'player';
 
     return (
-      <View style={styles.endContainer}>
-        <StatusBar barStyle="dark-content" backgroundColor={colors.background} />
-
-        {/* Confettis si victoire */}
-        {iWon && <Confetti active />}
-
-        {/* Fond dégradé subtil */}
-        <LinearGradient
-          colors={
-            iWon
-              ? [colors.secondary + '18', colors.background, colors.background]
-              : [colors.danger + '12', colors.background, colors.background]
-          }
-          style={StyleSheet.absoluteFill}
-          start={{ x: 0.5, y: 0 }}
-          end={{ x: 0.5, y: 0.5 }}
-        />
-
-        <ScrollView
-          contentContainerStyle={styles.endScroll}
-          showsVerticalScrollIndicator={false}
-        >
-          {/* Icône résultat */}
-          <View style={styles.endIconWrap}>
-            <LinearGradient
-              colors={
-                iWon
-                  ? [colors.secondary, colors.secondaryDark]
-                  : [colors.danger, '#C53030']
-              }
-              style={styles.endIconCircle}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-            >
-              <Ionicons
-                name={iWon ? 'trophy' : 'sad'}
-                size={64}
-                color={colors.white}
-              />
-            </LinearGradient>
-          </View>
-
-          {/* Titre */}
-          <Text
-            style={[
-              styles.endTitle,
-              { color: iWon ? colors.secondary : colors.danger },
-            ]}
-          >
-            {iWon ? 'Victoire !' : 'Défaite'}
-          </Text>
-          <Text style={styles.endSubtitle}>
-            {iWon
-              ? 'Bravo, tu es un maître des mots !'
-              : "Pas de chance, l'adversaire a été plus rapide."}
-          </Text>
-
-          {/* Card mot secret */}
-          <View style={styles.wordRevealCard}>
-            <Text style={styles.wordRevealLabel}>LE MOT SECRET ÉTAIT</Text>
-            <Text style={styles.wordRevealValue}>{playerWord}</Text>
-            <Text style={styles.wordRevealSub}>
-              {playerWord.length} lettres
-            </Text>
-          </View>
-
-          {/* Boutons */}
-          <View style={styles.endButtons}>
-            {/* Rejouer */}
-            <TouchableOpacity
-              style={[
-                styles.endBtn,
-                restartRequested && styles.endBtnDisabled,
-              ]}
-              onPress={handleRequestReplay}
-              disabled={restartRequested}
-              activeOpacity={0.85}
-            >
-              <LinearGradient
-                colors={
-                  restartRequested
-                    ? [colors.gray.light, colors.gray.medium]
-                    : [colors.primary, colors.primaryDark]
-                }
-                style={styles.endBtnGradient}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-              >
-                <Ionicons
-                  name={restartRequested ? 'hourglass' : 'refresh'}
-                  size={20}
-                  color={restartRequested ? colors.text.tertiary : colors.white}
-                />
-                <Text
-                  style={[
-                    styles.endBtnText,
-                    restartRequested && { color: colors.text.tertiary },
-                  ]}
-                >
-                  {restartRequested
-                    ? 'En attente...'
-                    : 'Rejouer'}
-                </Text>
-              </LinearGradient>
-            </TouchableOpacity>
-
-            {/* Retour aux jeux */}
-            <TouchableOpacity
-              style={styles.endBtnOutline}
-              onPress={handleGoHome}
-              activeOpacity={0.8}
-            >
-              <Ionicons
-                name="grid"
-                size={18}
-                color={colors.text.secondary}
-              />
-              <Text style={styles.endBtnOutlineText}>
-                Retour aux jeux
-              </Text>
-            </TouchableOpacity>
-          </View>
-        </ScrollView>
-      </View>
+      <EndScreen
+        iWon={iWon}
+        playerWord={playerWord}
+        opponentLeft={opponentLeft}
+        restartRequested={restartRequested}
+        onRequestReplay={handleRequestReplay}
+        onGoHome={handleGoHome}
+      />
     );
   }
 
@@ -484,7 +411,29 @@ export default function PlayGameScreen({ navigation }) {
         keyboardShouldPersistTaps="handled"
       >
         {/* TopBar */}
-        <TopBar title="DUEL DE MOTS" icon="flash" style={styles.topBar} />
+        <View style={styles.topBarRow}>
+          <RoundIconButton
+            icon="exit-outline"
+            variant="danger"
+            size={38}
+            onPress={() =>
+              Alert.alert(
+                'Abandonner ?',
+                'Si tu quittes, tu perdras la partie !',
+                [
+                  { text: 'Rester', style: 'cancel' },
+                  {
+                    text: 'Quitter',
+                    style: 'destructive',
+                    onPress: () => leaveGame('Home'),
+                  },
+                ]
+              )
+            }
+          />
+          <TopBar title="DUEL DE MOTS" icon="flash" style={styles.topBar} />
+          <View style={{ width: 38 }} />
+        </View>
 
         {/* DuelHeader */}
         <DuelHeader
@@ -628,7 +577,13 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.sm,
   },
 
+  topBarRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
   topBar: {
+    flex: 1,
     marginBottom: spacing.xs,
   },
 

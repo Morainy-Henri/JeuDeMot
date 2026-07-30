@@ -11,27 +11,27 @@ let globalHandlers = {
 /**
  * Démarre en tant qu'hôte
  */
-export const startAsHost = async () => {
+export const startAsHost = async (port = 8080) => {
   role = 'host';
   const ip = await HostService.getLocalIpAddress();
-  await HostService.startServer();
-  
+  await HostService.startServer(port);
+
   // Applique les handlers si déjà définis
   HostService.setHostHandlers(globalHandlers);
-  
+
   return ip;
 };
 
 /**
  * Démarre en tant qu'invité
  */
-export const startAsGuest = async (ipAddress) => {
+export const startAsGuest = async (ipAddress, port = 8080) => {
   role = 'guest';
-  
+
   // Applique les handlers AVANT la connexion
   GuestService.setGuestHandlers(globalHandlers);
-  
-  await GuestService.connectToHost(ipAddress);
+
+  await GuestService.connectToHost(ipAddress, port);
 };
 
 /**

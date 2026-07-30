@@ -5,6 +5,11 @@ const useGameStore = create((set, get) => ({
   role: null,
   isConnected: false,
   hostIpAddress: null,
+  hostPort: 8080,
+
+  // Hotspot (connexion sans wifi/box/données mobiles)
+  hotspotSsid: '',
+  hotspotPassword: '',
 
   // État de la partie
   gameState: 'waiting',
@@ -39,6 +44,9 @@ const useGameStore = create((set, get) => ({
   setRole: (role) => set({ role }),
   setConnected: (isConnected) => set({ isConnected }),
   setHostIpAddress: (ip) => set({ hostIpAddress: ip }),
+  setHostPort: (port) => set({ hostPort: port }),
+  setHotspotCredentials: (ssid, password) =>
+    set({ hotspotSsid: ssid, hotspotPassword: password }),
 
   // ─── Actions de jeu ───────────────────────────────────
   setGameState: (gameState) => set({ gameState }),
@@ -115,6 +123,9 @@ const useGameStore = create((set, get) => ({
       role: null,
       isConnected: false,
       hostIpAddress: null,
+      hostPort: 8080,
+      hotspotSsid: '',
+      hotspotPassword: '',
       gameState: 'waiting',
       playerWord: '',
       opponentWordLength: 0,

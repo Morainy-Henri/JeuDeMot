@@ -15,7 +15,7 @@ import Button from '../../../shared/components/Button';
 import { colors, spacing, typography, borderRadius, shadows } from '../../../shared/styles/theme';
 import useGameStore from '../store/gameStore';
 import { isWordValid, isWordFormatValid } from '../utils/wordUtils';
-import { sendMessage, setHandlers } from '../utils/networkService';
+import { sendMessage, setHandlers, cleanup as disconnectNetwork } from '../utils/networkService';
 import { MESSAGE_TYPES } from '../utils/messageTypes';
 
 export default function ChooseWordScreen({ navigation }) {
@@ -27,6 +27,7 @@ export default function ChooseWordScreen({ navigation }) {
     setPlayerWord,
     setOpponentWordLength,
     areBothWordsChosen,
+    resetGame,
     role,
   } = useGameStore();
 
@@ -37,13 +38,21 @@ export default function ChooseWordScreen({ navigation }) {
           setOpponentWordLength(message.payload.wordLength);
 
           if (areBothWordsChosen()) {
-            navigation.navigate('PlayGame');
+            navigation.reset({ index: 0, routes: [{ name: 'PlayGame' }] });
           }
+        }
+
+        if (message.type === MESSAGE_TYPES.PLAYER_LEFT) {
+          Alert.alert('Partie terminée', "L'adversaire a quitté la partie.");
+          disconnectNetwork();
+          resetGame();
+          navigation.reset({ index: 0, routes: [{ name: 'GameSelection' }] });
         }
       },
       onDisconnection: () => {
         Alert.alert('Déconnecté', 'La connexion a été perdue.');
-        navigation.navigate('Home');
+        resetGame();
+        navigation.reset({ index: 0, routes: [{ name: 'Home' }] });
       },
     });
   }, [wordValidated]);
@@ -83,7 +92,7 @@ export default function ChooseWordScreen({ navigation }) {
     setWaitingOpponent(true);
 
     if (areBothWordsChosen()) {
-      navigation.navigate('PlayGame');
+      navigation.reset({ index: 0, routes: [{ name: 'PlayGame' }] });
     }
   };
 

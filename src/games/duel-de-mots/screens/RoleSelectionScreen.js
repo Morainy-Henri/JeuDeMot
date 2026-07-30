@@ -1,42 +1,21 @@
-import { StyleSheet, Text, View, TouchableOpacity, ActivityIndicator, Alert, StatusBar } from 'react-native';
-import { useState } from 'react';
+import { StyleSheet, Text, View, TouchableOpacity, StatusBar } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import ScreenWrapper from '../../../shared/components/ScreenWrapper';
+import RoundIconButton from '../../../shared/components/RoundIconButton';
 import { colors, spacing, typography, borderRadius, shadows } from '../../../shared/styles/theme';
-import { startAsHost } from '../utils/networkService';
-import useGameStore from '../store/gameStore';
 
 export default function RoleSelectionScreen({ navigation }) {
-  const [loading, setLoading] = useState(false);
-  const { setRole, setHostIpAddress } = useGameStore();
-
-  const handleHost = async () => {
-    setLoading(true);
-    try {
-      const ip = await startAsHost();
-      setRole('host');
-      setHostIpAddress(ip);
-      navigation.navigate('Lobby');
-    } catch (e) {
-      Alert.alert("Erreur", "Impossible de créer la partie");
-    } finally {
-      setLoading(false);
-    }
-  };
-
   return (
     <ScreenWrapper padding={0}>
       <StatusBar barStyle="dark-content" backgroundColor={colors.background} />
 
       {/* Header */}
       <View style={styles.header}>
-        <TouchableOpacity
-          style={styles.backButton}
+        <RoundIconButton
+          icon="chevron-back"
+          size={44}
           onPress={() => navigation.goBack()}
-          activeOpacity={0.7}
-        >
-          <Ionicons name="chevron-back" size={24} color={colors.text.primary} />
-        </TouchableOpacity>
+        />
       </View>
 
       {/* Hero */}
@@ -47,24 +26,21 @@ export default function RoleSelectionScreen({ navigation }) {
           </View>
         </View>
         <Text style={styles.title}>Prêt pour le duel ?</Text>
-        <Text style={styles.subtitle}>Choisis comment rejoindre la partie</Text>
+        <Text style={styles.subtitle}>
+          Connexion directe entre les deux téléphones, sans Internet
+        </Text>
       </View>
 
       {/* Cards */}
       <View style={styles.cardsContainer}>
-        {/* Hôte */}
+        {/* Hôte via QR / hotspot */}
         <TouchableOpacity
           activeOpacity={0.9}
-          onPress={handleHost}
-          disabled={loading}
-          style={[styles.choiceCard, loading && styles.disabled]}
+          onPress={() => navigation.navigate('HostQR')}
+          style={styles.choiceCard}
         >
           <View style={[styles.choiceIcon, { backgroundColor: colors.primary + '18' }]}>
-            {loading ? (
-              <ActivityIndicator color={colors.primary} />
-            ) : (
-              <Ionicons name="wifi" size={32} color={colors.primary} />
-            )}
+            <Ionicons name="qr-code" size={32} color={colors.primary} />
           </View>
           <View style={styles.choiceContent}>
             <View style={styles.choiceHeader}>
@@ -74,20 +50,20 @@ export default function RoleSelectionScreen({ navigation }) {
               </View>
             </View>
             <Text style={styles.choiceDesc}>
-              Tu héberges la partie et invites un ami
+              Génère un QR code, ton ami le scanne pour rejoindre
             </Text>
           </View>
           <Ionicons name="arrow-forward-circle" size={28} color={colors.primary} />
         </TouchableOpacity>
 
-        {/* Invité */}
+        {/* Invité via scan QR */}
         <TouchableOpacity
           activeOpacity={0.9}
-          onPress={() => navigation.navigate('Lobby', { isGuest: true })}
+          onPress={() => navigation.navigate('QRScan')}
           style={styles.choiceCard}
         >
           <View style={[styles.choiceIcon, { backgroundColor: colors.secondary + '18' }]}>
-            <Ionicons name="enter" size={32} color={colors.secondary} />
+            <Ionicons name="camera" size={32} color={colors.secondary} />
           </View>
           <View style={styles.choiceContent}>
             <View style={styles.choiceHeader}>
@@ -97,7 +73,7 @@ export default function RoleSelectionScreen({ navigation }) {
               </View>
             </View>
             <Text style={styles.choiceDesc}>
-              Entre l'adresse IP de l'hôte pour le rejoindre
+              Scanne le QR code affiché sur son téléphone
             </Text>
           </View>
           <Ionicons name="arrow-forward-circle" size={28} color={colors.secondary} />
@@ -106,11 +82,23 @@ export default function RoleSelectionScreen({ navigation }) {
 
       {/* Hint en bas */}
       <View style={styles.hintBox}>
-        <Ionicons name="information-circle" size={20} color={colors.info} />
+        <Ionicons name="flash" size={20} color={colors.info} />
         <Text style={styles.hintText}>
-          Vous devez être sur le même réseau Wi-Fi
+          Aucun Wi-Fi, ni box, ni données mobiles nécessaires : la connexion se
+          fait directement entre les deux téléphones.
         </Text>
       </View>
+
+      {/* Mode avancé : même réseau Wi-Fi (saisie manuelle de l'IP) */}
+      <TouchableOpacity
+        style={styles.manualLink}
+        onPress={() => navigation.navigate('Lobby', { isGuest: true, manual: true })}
+      >
+        <Text style={styles.manualLinkText}>
+          Vous êtes déjà sur le même Wi-Fi ? Connexion manuelle
+        </Text>
+        <Ionicons name="chevron-forward" size={14} color={colors.text.tertiary} />
+      </TouchableOpacity>
     </ScreenWrapper>
   );
 }
@@ -120,15 +108,6 @@ const styles = StyleSheet.create({
     paddingTop: 60,
     paddingHorizontal: spacing.xl,
     paddingBottom: spacing.md,
-  },
-  backButton: {
-    width: 44,
-    height: 44,
-    borderRadius: borderRadius.full,
-    backgroundColor: colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-    ...shadows.sm,
   },
 
   hero: {
@@ -174,6 +153,10 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     borderRadius: borderRadius.xxl,
     gap: spacing.md,
+    borderWidth: 2,
+    borderColor: colors.border.light,
+    borderBottomWidth: 5,
+    borderBottomColor: colors.border.medium,
     ...shadows.md,
   },
   disabled: {
@@ -230,5 +213,20 @@ const styles = StyleSheet.create({
     fontSize: typography.sizes.sm,
     color: colors.info,
     fontWeight: typography.weights.medium,
+  },
+
+  manualLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.xs,
+    marginTop: spacing.xl,
+    marginBottom: spacing.lg,
+  },
+  manualLinkText: {
+    fontSize: typography.sizes.xs,
+    color: colors.text.tertiary,
+    fontWeight: typography.weights.semibold,
+    textDecorationLine: 'underline',
   },
 });

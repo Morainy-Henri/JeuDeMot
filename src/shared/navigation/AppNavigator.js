@@ -5,6 +5,8 @@ import HomeScreen from '../screens/HomeScreen';
 import GameSelectionScreen from '../screens/GameSelectionScreen';
 import DuelDeMotsGame from '../../games/duel-de-mots/screens/GameScreen';
 import RoleSelectionScreen from '../../games/duel-de-mots/screens/RoleSelectionScreen';
+import HostQRScreen from '../../games/duel-de-mots/screens/HostQRScreen';
+import QRScanScreen from '../../games/duel-de-mots/screens/QRScanScreen';
 import LobbyScreen from '../../games/duel-de-mots/screens/LobbyScreen';
 import ChooseWordScreen from '../../games/duel-de-mots/screens/ChooseWordScreen';
 import PlayGameScreen from '../../games/duel-de-mots/screens/PlayGameScreen';
@@ -34,7 +36,7 @@ export default function AppNavigator() {
         <Stack.Screen
           name="GameSelection"
           component={GameSelectionScreen}
-          options={{ title: 'Sélection du jeu' }}
+          options={{ headerShown: false }}
         />
         <Stack.Screen
           name="DuelDeMots"
@@ -44,17 +46,27 @@ export default function AppNavigator() {
         <Stack.Screen
           name="RoleSelection"
           component={RoleSelectionScreen}
-          options={{ title: 'Connexion' }}
+          options={{ headerShown: false }}
+        />
+        <Stack.Screen
+          name="HostQR"
+          component={HostQRScreen}
+          options={{ headerShown: false }}
+        />
+        <Stack.Screen
+          name="QRScan"
+          component={QRScanScreen}
+          options={{ headerShown: false }}
         />
         <Stack.Screen
           name="Lobby"
           component={LobbyScreen}
-          options={{ title: "Salle d'attente" }}
+          options={{ headerShown: false }}
         />
         <Stack.Screen
           name="ChooseWord"
           component={ChooseWordScreen}
-          options={{ title: 'Choix du mot', headerLeft: () => null }}
+          options={{ headerShown: false }}
         />
 
         {/* ✅ Header React Nav caché sur PlayGame → header custom géré dans le screen */}

@@ -12,27 +12,28 @@ import { useState, useEffect } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import ScreenWrapper from '../../../shared/components/ScreenWrapper';
 import Button from '../../../shared/components/Button';
+import RoundIconButton from '../../../shared/components/RoundIconButton';
 import { colors, spacing, typography, borderRadius, shadows } from '../../../shared/styles/theme';
 import useGameStore from '../store/gameStore';
 import { startAsGuest, setHandlers, sendMessage } from '../utils/networkService';
 import { MESSAGE_TYPES } from '../utils/messageTypes';
 
+/**
+ * LobbyScreen — Écran "invité" du mode manuel (connexion sur le même
+ * réseau Wi-Fi, en tapant l'adresse IP de l'hôte).
+ * Sert aussi d'écran d'attente juste après une connexion réussie via QR
+ * (dans ce cas `isConnected` est déjà vrai en arrivant sur cet écran).
+ */
 export default function LobbyScreen({ navigation, route }) {
-  const isGuest = route.params?.isGuest || false;
-  const { role, hostIpAddress, setRole, setConnected, isConnected } = useGameStore();
+  const { setRole, setConnected, isConnected } = useGameStore();
 
   const [guestIp, setGuestIp] = useState('');
   const [connecting, setConnecting] = useState(false);
-  const [waitingForGuest, setWaitingForGuest] = useState(!isGuest);
 
   useEffect(() => {
     setHandlers({
       onConnection: () => {
         setConnected(true);
-        setWaitingForGuest(false);
-        if (!isGuest) {
-          sendMessage(MESSAGE_TYPES.PLAYER_JOINED);
-        }
       },
       onDisconnection: () => {
         setConnected(false);
@@ -43,21 +44,13 @@ export default function LobbyScreen({ navigation, route }) {
         handleMessage(message);
       },
     });
-  }, [isGuest]);
+  }, []);
 
   const handleMessage = (message) => {
-    console.log('📩 Message reçu dans Lobby:', message);
-
     switch (message.type) {
-      case MESSAGE_TYPES.PLAYER_JOINED:
-        setConnected(true);
-        setWaitingForGuest(false);
-        break;
-
       case MESSAGE_TYPES.GAME_START:
-        navigation.navigate('ChooseWord');
+        navigation.reset({ index: 0, routes: [{ name: 'ChooseWord' }] });
         break;
-
       default:
         break;
     }
@@ -81,107 +74,23 @@ export default function LobbyScreen({ navigation, route }) {
     }
   };
 
-  const handleStartGame = () => {
-    sendMessage(MESSAGE_TYPES.GAME_START);
-    navigation.navigate('ChooseWord');
-  };
-
-  // ===== HEADER COMMUN =====
-  const renderHeader = (label, iconName, iconColor) => (
-    <View style={styles.headerWrap}>
-      <TouchableOpacity
-        style={styles.backButton}
-        onPress={() => navigation.goBack()}
-        activeOpacity={0.7}
-      >
-        <Ionicons name="chevron-back" size={24} color={colors.text.primary} />
-      </TouchableOpacity>
-      <View style={[styles.roleBadge, { backgroundColor: iconColor + '18' }]}>
-        <Ionicons name={iconName} size={16} color={iconColor} />
-        <Text style={[styles.roleBadgeText, { color: iconColor }]}>{label}</Text>
-      </View>
-    </View>
-  );
-
-  // ===== VUE HÔTE =====
-  if (!isGuest) {
-    return (
-      <ScreenWrapper padding={0}>
-        <StatusBar barStyle="dark-content" backgroundColor={colors.background} />
-
-        {renderHeader("Hôte", "wifi", colors.primary)}
-
-        <View style={styles.content}>
-          <View style={styles.titleBlock}>
-            <Text style={styles.title}>Partage ton code</Text>
-            <Text style={styles.subtitle}>
-              Ton adversaire doit entrer cette adresse pour te rejoindre
-            </Text>
-          </View>
-
-          {/* Card IP */}
-          <View style={styles.ipCard}>
-            <View style={styles.ipIconCircle}>
-              <Ionicons name="qr-code" size={28} color={colors.primary} />
-            </View>
-            <Text style={styles.ipLabel}>CODE DE CONNEXION</Text>
-            <Text style={styles.ipValue}>{hostIpAddress || '...'}</Text>
-
-            <View
-              style={[
-                styles.statusBadge,
-                {
-                  backgroundColor: isConnected
-                    ? colors.secondary + '18'
-                    : colors.warning + '18',
-                },
-              ]}
-            >
-              {!isConnected && (
-                <ActivityIndicator size="small" color={colors.warning} />
-              )}
-              {isConnected && (
-                <Ionicons name="checkmark-circle" size={18} color={colors.secondary} />
-              )}
-              <Text
-                style={[
-                  styles.statusText,
-                  { color: isConnected ? colors.secondary : colors.warning },
-                ]}
-              >
-                {isConnected ? 'Adversaire connecté !' : "En attente de l'adversaire..."}
-              </Text>
-            </View>
-          </View>
-
-          {/* Action */}
-          {isConnected && (
-            <Button
-              title="Démarrer la partie"
-              onPress={handleStartGame}
-              icon="rocket"
-              size="large"
-              fullWidth
-              style={styles.actionButton}
-            />
-          )}
-        </View>
-      </ScreenWrapper>
-    );
-  }
-
-  // ===== VUE INVITÉ =====
   return (
     <ScreenWrapper padding={0}>
       <StatusBar barStyle="dark-content" backgroundColor={colors.background} />
 
-      {renderHeader("Invité", "enter", colors.secondary)}
+      <View style={styles.headerWrap}>
+        <RoundIconButton icon="chevron-back" size={44} onPress={() => navigation.goBack()} />
+        <View style={[styles.roleBadge, { backgroundColor: colors.secondary + '18' }]}>
+          <Ionicons name="enter" size={16} color={colors.secondary} />
+          <Text style={[styles.roleBadgeText, { color: colors.secondary }]}>Invité</Text>
+        </View>
+      </View>
 
       <View style={styles.content}>
         <View style={styles.titleBlock}>
           <Text style={styles.title}>Rejoins ton ami</Text>
           <Text style={styles.subtitle}>
-            Entre l'adresse IP que l'hôte t'a partagée
+            Vous êtes sur le même réseau Wi-Fi : entre l'adresse IP que l'hôte t'a partagée
           </Text>
         </View>
 
@@ -219,8 +128,10 @@ export default function LobbyScreen({ navigation, route }) {
             <View style={[styles.ipIconCircle, { backgroundColor: colors.secondary + '18' }]}>
               <Ionicons name="checkmark-circle" size={28} color={colors.secondary} />
             </View>
-            <Text style={styles.ipLabel}>CONNECTÉ À</Text>
-            <Text style={[styles.ipValue, { color: colors.secondary }]}>{guestIp}</Text>
+            <Text style={styles.ipLabel}>CONNECTÉ</Text>
+            <Text style={[styles.ipValue, { color: colors.secondary }]}>
+              {guestIp || 'via QR code'}
+            </Text>
 
             <View style={[styles.statusBadge, { backgroundColor: colors.warning + '18' }]}>
               <ActivityIndicator size="small" color={colors.warning} />
@@ -243,15 +154,6 @@ const styles = StyleSheet.create({
     paddingTop: 60,
     paddingHorizontal: spacing.xl,
     paddingBottom: spacing.md,
-  },
-  backButton: {
-    width: 44,
-    height: 44,
-    borderRadius: borderRadius.full,
-    backgroundColor: colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-    ...shadows.sm,
   },
   roleBadge: {
     flexDirection: 'row',

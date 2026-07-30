@@ -2,6 +2,7 @@ import { StyleSheet, Text, View, TouchableOpacity, StatusBar } from 'react-nativ
 import { Ionicons } from '@expo/vector-icons';
 import { colors, spacing, typography, borderRadius, shadows } from '../styles/theme';
 import ScreenWrapper from '../components/ScreenWrapper';
+import RoundIconButton from '../components/RoundIconButton';
 
 const GAMES = [
   {
@@ -32,13 +33,11 @@ export default function GameSelectionScreen({ navigation }) {
       <StatusBar barStyle="dark-content" backgroundColor={colors.background} />
 
       <View style={styles.header}>
-        <TouchableOpacity
-          style={styles.backButton}
+        <RoundIconButton
+          icon="chevron-back"
+          size={44}
           onPress={() => navigation.goBack()}
-          activeOpacity={0.7}
-        >
-          <Ionicons name="chevron-back" size={24} color={colors.text.primary} />
-        </TouchableOpacity>
+        />
         <View style={styles.headerText}>
           <Text style={styles.pageTitle}>Mini-jeux</Text>
           <Text style={styles.pageSubtitle}>Choisis ton défi du moment</Text>
@@ -125,6 +124,10 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     borderRadius: borderRadius.xxl,
     gap: spacing.md,
+    borderWidth: 2,
+    borderColor: colors.border.light,
+    borderBottomWidth: 5,
+    borderBottomColor: colors.border.medium,
     ...shadows.md,
   },
   disabled: {
@@ -136,6 +139,8 @@ const styles = StyleSheet.create({
     borderRadius: borderRadius.xl,
     alignItems: 'center',
     justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: 'rgba(0,0,0,0.06)',
   },
   gameInfo: {
     flex: 1,

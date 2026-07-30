@@ -2,7 +2,7 @@
   "expo": {
     "doctor": {
       "reactNativeDirectoryCheck": {
-        "exclude": ["react-native-tcp-socket"]
+        "exclude": ["react-native-tcp-socket", "react-native-wifi-reborn"]
       }
     },
     "name": "WordDuel2",
@@ -13,7 +13,12 @@
     "userInterfaceStyle": "light",
     "newArchEnabled": false,
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSCameraUsageDescription": "L'appareil photo est utilisé pour scanner le QR code de connexion entre les deux joueurs.",
+        "NSLocalNetworkUsageDescription": "L'application a besoin d'accéder au réseau local pour connecter les deux téléphones (hotspot direct, sans internet).",
+        "NSLocationWhenInUseUsageDescription": "La localisation est requise par le système pour se connecter à un point d'accès Wi-Fi (aucune donnée de localisation n'est utilisée par le jeu)."
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -22,7 +27,14 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "package": "com.henrimorainy.WordDuel2"
+      "package": "com.henrimorainy.WordDuel2",
+      "permissions": [
+        "CAMERA",
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_WIFI_STATE",
+        "CHANGE_WIFI_STATE",
+        "NEARBY_WIFI_DEVICES"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -33,7 +45,19 @@
       }
     },
     "plugins": [
-      "expo-font"
+      "expo-font",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "L'appareil photo est utilisé pour scanner le QR code de connexion entre les deux joueurs."
+        }
+      ],
+      [
+        "react-native-wifi-reborn",
+        {
+          "fineLocationPermission": true
+        }
+      ]
     ]
   }
 }
