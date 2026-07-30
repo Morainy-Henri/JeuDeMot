@@ -1,0 +1,74 @@
+﻿├── .claude/
+│   └── settings.json
+├── .expo/
+│   ├── devices.json
+│   └── README.md
+├── .git/
+├── .gitignore
+├── AGENTS.md
+├── App.js
+├── app.json
+├── assets/
+│   ├── android-icon-background.png
+│   ├── android-icon-foreground.png
+│   ├── android-icon-monochrome.png
+│   ├── favicon.png
+│   ├── icon.png
+│   └── splash-icon.png
+├── CLAUDE.md
+├── eas.json
+├── index.js
+├── LICENSE
+├── node_modules/
+├── package.json
+├── package-lock.json
+├── scripts/
+│   └── convert-dictionary.js
+├── src/
+│   ├── assets/
+│   │   ├── fonts/
+│   │   └── images/
+│   ├── games/
+│   │   └── duel-de-mots/
+│   │       ├── components/
+│   │       │   ├── ProposedLetters.js
+│   │       │   └── WordDisplay.js
+│   │       ├── data/
+│   │       │   └── dictionary.json
+│   │       ├── index.js
+│   │       ├── screens/
+│   │       │   ├── ChooseWordScreen.js
+│   │       │   ├── GameScreen.js
+│   │       │   ├── LobbyScreen.js
+│   │       │   ├── PlayGameScreen.js
+│   │       │   └── RoleSelectionScreen.js
+│   │       ├── store/
+│   │       │   └── gameStore.js
+│   │       └── utils/
+│   │           ├── guestService.js
+│   │           ├── hostService.js
+│   │           ├── messageTypes.js
+│   │           ├── networkService.js
+│   │           ├── tests/
+│   │           │   └── wordUtils.test.js
+│   │           └── wordUtils.js
+│   ├── shared/
+│   │   ├── components/
+│   │   │   ├── Button.js
+│   │   │   ├── Card.js
+│   │   │   └── ScreenWrapper.js
+│   │   ├── navigation/
+│   │   │   └── AppNavigator.js
+│   │   ├── screens/
+│   │   │   ├── GameSelectionScreen.js
+│   │   │   └── HomeScreen.js
+│   │   ├── store/
+│   │   │   └── appStore.js
+│   │   ├── styles/
+│   │   │   ├── commonStyles.js
+│   │   │   └── theme.js
+│   │   └── utils/
+│   │       └── test.js
+│   ├── structure.txt
+│   └── tree.ps1
+└── tree.ps1
