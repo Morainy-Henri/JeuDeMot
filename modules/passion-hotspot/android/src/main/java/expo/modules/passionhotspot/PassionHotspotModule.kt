@@ -3,7 +3,7 @@ package expo.modules.passionhotspot
 import android.content.Context
 import android.net.wifi.WifiManager
 import android.os.Bundle
-import expo.modules.kotlin.Exceptions
+import expo.modules.kotlin.exception.Exceptions
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 
