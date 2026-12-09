@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { View, StatusBar } from 'react-native';
 import * as SplashScreen from 'expo-splash-screen';
 import { useFonts, BricolageGrotesque_700Bold, BricolageGrotesque_800ExtraBold } from '@expo-google-fonts/bricolage-grotesque';
@@ -19,25 +19,24 @@ export default function App() {
     Outfit_800ExtraBold,
   });
 
-  const fontsReady = fontsLoaded || !!fontError;
+  // 🛟 Filet de sécurité : après 2,5 s on AFFICHE l'app quoi qu'il arrive
+  // (polices non chargées, bug de layout, etc.) — jamais bloqué sur l'accueil.
+  const [forceShow, setForceShow] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setForceShow(true), 2500);
+    return () => clearTimeout(timer);
+  }, []);
 
-  // ✅ Le splash se ferme dès que les polices sont prêtes (ou en erreur),
-  // SANS attendre un onLayout qui peut ne jamais arriver (bug du lancement
-  // « bloqué jusqu'à réduction en fenêtre flottante »).
+  const fontsReady = fontsLoaded || !!fontError || forceShow;
+
+  // ✅ Le splash se ferme dès que l'app est prête, SANS attendre un onLayout
+  // qui peut ne jamais arriver (bug du lancement « bloqué jusqu'à réduction
+  // en fenêtre flottante »).
   useEffect(() => {
     if (fontsReady) {
       SplashScreen.hideAsync().catch(() => {});
     }
   }, [fontsReady]);
-
-  // 🛟 Filet de sécurité : on ne reste JAMAIS bloqué sur l'écran de
-  // chargement, même si les polices ne se chargent pas.
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      SplashScreen.hideAsync().catch(() => {});
-    }, 2500);
-    return () => clearTimeout(timer);
-  }, []);
 
   if (!fontsReady) {
     return <View style={{ flex: 1, backgroundColor: '#1A080B' }} />;
