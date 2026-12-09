@@ -27,6 +27,30 @@ try {
 export const isWifiJoinSupported = () => !!WifiManager;
 
 /**
+ * Tente de lire le SSID du réseau actuel (best effort).
+ * Sur certains téléphones, retourne même le nom du hotspot quand il est
+ * actif — sinon retourne null et l'utilisateur le saisit à la main.
+ */
+export const getCurrentSsid = async () => {
+  if (!WifiManager) return null;
+  try {
+    const ssid = await WifiManager.getCurrentWifiSSID();
+    if (
+      ssid &&
+      typeof ssid === 'string' &&
+      ssid !== '<unknown ssid>' &&
+      ssid !== '0x' &&
+      !ssid.startsWith('<')
+    ) {
+      return ssid.replace(/^"|"$/g, '');
+    }
+  } catch (e) {
+    // Pas de réseau lu : normal sur un hotspot iOS par exemple
+  }
+  return null;
+};
+
+/**
  * Demande la permission de localisation (obligatoire sur Android pour
  * scanner/rejoindre un réseau Wi-Fi par programmation).
  */

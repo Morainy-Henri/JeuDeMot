@@ -7,6 +7,8 @@
 
 export const isWifiJoinSupported = () => false;
 
+export const getCurrentSsid = async () => null;
+
 export const requestWifiPermissions = async () => false;
 
 export const joinWifiNetwork = async () => {

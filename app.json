@@ -2,7 +2,10 @@
   "expo": {
     "doctor": {
       "reactNativeDirectoryCheck": {
-        "exclude": ["react-native-tcp-socket", "react-native-wifi-reborn"]
+        "exclude": [
+          "react-native-tcp-socket",
+          "react-native-wifi-reborn"
+        ]
       }
     },
     "name": "Passion",
@@ -25,7 +28,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#2A0A10",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -60,7 +63,21 @@
         {
           "fineLocationPermission": true
         }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash_flames.png",
+          "imageWidth": 1100,
+          "resizeMode": "cover",
+          "backgroundColor": "#120709"
+        }
       ]
-    ]
+    ],
+    "splash": {
+      "image": "./assets/splash_flames.png",
+      "resizeMode": "cover",
+      "backgroundColor": "#120709"
+    }
   }
 }

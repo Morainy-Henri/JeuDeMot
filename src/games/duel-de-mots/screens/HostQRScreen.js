@@ -10,9 +10,10 @@ import {
   Platform,
   Linking,
 } from 'react-native';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import QRCode from 'react-native-qrcode-svg';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import ScreenWrapper from '../../../shared/components/ScreenWrapper';
 import PageHeader from '../../../shared/components/PageHeader';
 import Button from '../../../shared/components/Button';
@@ -21,6 +22,7 @@ import useGameStore from '../store/gameStore';
 import { startAsHost, setHandlers, sendMessage } from '../utils/networkService';
 import { MESSAGE_TYPES } from '../utils/messageTypes';
 import { encodeQrPayload, guessHotspotGatewayIp } from '../utils/qrPayload';
+import { getCurrentSsid } from '../utils/wifiService';
 
 /**
  * HostQRScreen — LE flux unique « Créer une partie » :
@@ -35,6 +37,7 @@ import { encodeQrPayload, guessHotspotGatewayIp } from '../utils/qrPayload';
 export default function HostQRScreen({ navigation }) {
   const [ssid, setSsid] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [manualIp, setManualIp] = useState('');
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [starting, setStarting] = useState(false);
@@ -44,6 +47,39 @@ export default function HostQRScreen({ navigation }) {
 
   const { setRole, setHostIpAddress, setHostPort, setHotspotCredentials, setConnected } =
     useGameStore();
+
+  // ─── Remplissage automatique du réseau ─────────────────────────
+  // 1) la dernière utilisation (mémorisée sur le téléphone)
+  // 2) le SSID lu par le système si possible (best effort)
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      let savedSsid = '';
+      let savedPwd = '';
+      try {
+        const saved = await AsyncStorage.getItem('@passion_hotspot');
+        if (saved) {
+          const data = JSON.parse(saved);
+          savedSsid = data.ssid || '';
+          savedPwd = data.password || '';
+        }
+      } catch (e) {
+        // stockage indisponible : pas grave
+      }
+      if (!cancelled && savedSsid) {
+        setSsid((s) => s || savedSsid);
+        setPassword((p) => p || savedPwd);
+      }
+      // 2) tentative de lecture automatique
+      const detected = await getCurrentSsid();
+      if (!cancelled && detected) {
+        setSsid((s) => s || detected);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const openHotspotSettings = () => {
     if (Platform.OS === 'android') {
@@ -83,6 +119,16 @@ export default function HostQRScreen({ navigation }) {
       setHostIpAddress(finalIp);
       setHostPort(port);
       setHotspotCredentials(ssid.trim(), password);
+
+      // Mémorise pour la prochaine fois (plus jamais à recopier)
+      try {
+        await AsyncStorage.setItem(
+          '@passion_hotspot',
+          JSON.stringify({ ssid: ssid.trim(), password })
+        );
+      } catch (e) {
+        // stockage indisponible : pas grave
+      }
 
       // 3) Écoute la connexion de l'ami
       setHandlers({
@@ -146,8 +192,11 @@ export default function HostQRScreen({ navigation }) {
                 </TouchableOpacity>
               }
             />
-            <Step number="2" text="Note le nom (SSID) et le mot de passe de ce réseau" />
-            <Step number="3" text="Entre-les ci-dessous : ton ami scannera le QR généré" />
+            <Step
+              number="2"
+              text="Vérifie le nom du réseau (souvent rempli tout seul) et son mot de passe"
+            />
+            <Step number="3" text="Appuie sur « Créer la partie » : ton ami scannera le QR" />
           </View>
 
           {/* Formulaire */}
@@ -166,16 +215,32 @@ export default function HostQRScreen({ navigation }) {
 
           <View style={styles.inputCard}>
             <Text style={styles.inputLabel}>MOT DE PASSE</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="Clique sur l'œil du partage de connexion pour le voir"
-              placeholderTextColor={colors.text.tertiary}
-              value={password}
-              onChangeText={setPassword}
-              autoCapitalize="none"
-              autoCorrect={false}
-              secureTextEntry
-            />
+            <View style={styles.passwordRow}>
+              <TextInput
+                style={[styles.input, { flex: 1 }]}
+                placeholder="Clique sur l'œil du partage de connexion pour le voir"
+                placeholderTextColor={colors.text.tertiary}
+                value={password}
+                onChangeText={setPassword}
+                autoCapitalize="none"
+                autoCorrect={false}
+                secureTextEntry={!showPassword}
+              />
+              <TouchableOpacity
+                style={styles.eyeBtn}
+                onPress={() => setShowPassword((s) => !s)}
+              >
+                <Ionicons
+                  name={showPassword ? 'eye-off' : 'eye'}
+                  size={20}
+                  color={colors.gold}
+                />
+              </TouchableOpacity>
+            </View>
+            <Text style={styles.advancedHint}>
+              Astuce : si tu te trompes, ton ami verra « Réseau introuvable » ou
+              « Mot de passe incorrect » — rien de cassé, corrige et recommence.
+            </Text>
           </View>
 
           {/* Option avancée */}
@@ -418,6 +483,21 @@ const styles = StyleSheet.create({
     fontSize: typography.sizes.md,
     fontFamily: typography.fonts.sans,
     color: colors.text.primary,
+  },
+  passwordRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  eyeBtn: {
+    width: 46,
+    height: 46,
+    borderRadius: borderRadius.lg,
+    backgroundColor: 'rgba(245,196,67,0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(245,196,67,0.3)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 
   advancedToggle: {

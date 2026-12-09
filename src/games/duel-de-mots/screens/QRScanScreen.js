@@ -35,6 +35,7 @@ export default function QRScanScreen({ navigation }) {
   // phase : 'scan' | 'bad-qr' | 'joining' | 'manual-wifi' | 'connecting' | 'error'
   const [phase, setPhase] = useState('scan');
   const [errorMsg, setErrorMsg] = useState('');
+  const [joinError, setJoinError] = useState('');
   const [payload, setPayload] = useState(null);
   const lockRef = useRef(false);
 
@@ -47,6 +48,7 @@ export default function QRScanScreen({ navigation }) {
       lockRef.current = false;
       setPhase('scan');
       setErrorMsg('');
+      setJoinError('');
       setPayload(null);
     }, [])
   );
@@ -76,9 +78,38 @@ export default function QRScanScreen({ navigation }) {
     }
   };
 
+  // ─── Traduit les erreurs Wi-Fi en message utile ───────────────
+  const explainWifiError = (e) => {
+    const msg = `${e?.message || e || ''}`.toLowerCase();
+    if (msg.includes('didnotfindnetwork') || msg.includes('not find')) {
+      return "Réseau introuvable : le nom du réseau saisi par l'hôte semble incorrect.";
+    }
+    if (
+      msg.includes('authentication') ||
+      msg.includes('password') ||
+      msg.includes('passphrase')
+    ) {
+      return 'Mot de passe incorrect : vérifie-le sur l\'écran de l\'hôte.';
+    }
+    if (msg.includes('timeout')) {
+      return 'Délai dépassé : le réseau est peut-être hors de portée.';
+    }
+    if (msg.includes('locationpermission')) {
+      return 'Permission de localisation refusée (exigée par Android pour le Wi-Fi).';
+    }
+    if (msg.includes('locationservices')) {
+      return 'La localisation est désactivée : active-la dans les réglages.';
+    }
+    if (msg.includes('userdenied')) {
+      return 'Tu as refusé la connexion au réseau.';
+    }
+    return null;
+  };
+
   // ─── Rejoindre le Wi-Fi puis la partie ────────────────────────
   const joinThenConnect = async (data) => {
     setPhase('joining');
+    setJoinError('');
     try {
       if (data.ssid && isWifiJoinSupported()) {
         await joinWifiNetwork(data.ssid, data.password);
@@ -91,7 +122,9 @@ export default function QRScanScreen({ navigation }) {
       await connectToGame(data);
     } catch (e) {
       console.warn('Join Wi-Fi échoué:', e?.message);
-      // L'auto-join a échoué : on guide l'utilisateur pas à pas
+      // L'auto-join a échoué : on guide l'utilisateur pas à pas,
+      // avec la raison exacte quand on la connaît.
+      setJoinError(explainWifiError(e) || '');
       setPayload(data);
       setPhase('manual-wifi');
     }
@@ -223,6 +256,12 @@ export default function QRScanScreen({ navigation }) {
         {/* Échec Wi-Fi auto : on explique EXACTEMENT quoi faire */}
         {isManual && (
           <View style={styles.helpCard}>
+            {!!joinError && (
+              <View style={styles.joinErrorBox}>
+                <Ionicons name="alert-circle" size={18} color={colors.danger} />
+                <Text style={styles.joinErrorText}>{joinError}</Text>
+              </View>
+            )}
             <Ionicons name="hand-left" size={22} color={colors.gold} />
             <Text style={styles.helpTitle}>Rejoins le réseau à la main</Text>
             <Text style={styles.helpText}>
@@ -521,6 +560,23 @@ const styles = StyleSheet.create({
   helpStrong: {
     fontFamily: typography.fonts.sansBold,
     color: colors.gold,
+  },
+  joinErrorBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    backgroundColor: 'rgba(244,92,135,0.14)',
+    borderWidth: 1,
+    borderColor: 'rgba(244,92,135,0.4)',
+    borderRadius: borderRadius.lg,
+    padding: spacing.md,
+  },
+  joinErrorText: {
+    flex: 1,
+    fontSize: 13,
+    fontFamily: typography.fonts.sansSemibold,
+    color: colors.danger,
+    lineHeight: 18,
   },
   retryLink: {
     alignSelf: 'center',
