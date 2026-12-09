@@ -5,6 +5,8 @@ import {
   TouchableOpacity,
   StatusBar,
   ActivityIndicator,
+  Platform,
+  Linking,
 } from 'react-native';
 import { useState, useRef, useCallback } from 'react';
 import { CameraView, useCameraPermissions } from 'expo-camera';
@@ -20,158 +22,306 @@ import { joinWifiNetwork, isWifiJoinSupported } from '../utils/wifiService';
 import { startAsGuest } from '../utils/networkService';
 
 /**
- * QRScanScreen — Scanne le QR code partagé par l'hôte pour rejoindre
- * la partie SANS aucun Wi-Fi/box/données mobiles existant :
- * 1) Décode le SSID + mot de passe du hotspot de l'hôte + son IP
- * 2) Rejoint automatiquement ce réseau Wi-Fi (hotspot local)
- * 3) Se connecte au serveur de jeu de l'hôte en TCP
+ * QRScanScreen — LE flux unique « Rejoindre une partie » :
+ *
+ *   ① Scanne le QR affiché par l'hôte (IP + réseau contenus dedans)
+ *   ② Rejoins automatiquement le réseau de l'hôte (ou guidage pas à pas)
+ *   ③ Connexion automatique à la partie → c'est parti !
+ *
+ * Chaque échec indique EXACTEMENT quoi faire.
  */
 export default function QRScanScreen({ navigation }) {
   const [permission, requestPermission] = useCameraPermissions();
-  const [scanned, setScanned] = useState(false);
-  const [status, setStatus] = useState(''); // '' | 'joining-wifi' | 'connecting' | 'error'
+  // phase : 'scan' | 'bad-qr' | 'joining' | 'manual-wifi' | 'connecting' | 'error'
+  const [phase, setPhase] = useState('scan');
   const [errorMsg, setErrorMsg] = useState('');
+  const [payload, setPayload] = useState(null);
   const lockRef = useRef(false);
 
   const { setRole, setHostIpAddress, setHostPort, setHotspotCredentials, setConnected } =
     useGameStore();
 
-  // Réactive le scan si on revient sur cet écran après une erreur
+  // Réactive le scan quand on revient sur l'écran
   useFocusEffect(
     useCallback(() => {
       lockRef.current = false;
-      setScanned(false);
-      setStatus('');
+      setPhase('scan');
       setErrorMsg('');
+      setPayload(null);
     }, [])
   );
 
-  const handleBarcodeScanned = async ({ data }) => {
-    if (lockRef.current) return;
-    lockRef.current = true;
-    setScanned(true);
-
-    const payload = decodeQrPayload(data);
-    if (!payload) {
-      setErrorMsg("Ce QR code n'est pas un code de connexion Duel de Mots valide.");
-      setStatus('error');
-      lockRef.current = false;
-      setScanned(false);
-      return;
-    }
-
-    const { ssid, password, ip, port } = payload;
-    setHotspotCredentials(ssid, password);
-    setHostIpAddress(ip);
-    setHostPort(port);
-
-    try {
-      if (isWifiJoinSupported()) {
-        setStatus('joining-wifi');
-        await joinWifiNetwork(ssid, password);
-      }
-
-      setStatus('connecting');
-      setRole('guest');
-      await startAsGuest(ip, port);
-      setConnected(true);
-
-      navigation.replace('Lobby', { isGuest: true, skipManualEntry: true });
-    } catch (error) {
-      console.error('Erreur connexion QR:', error);
-      setErrorMsg(
-        error?.message ||
-          "Impossible de se connecter. Vérifie que l'hôte a bien activé son partage de connexion."
+  const openWifiSettings = () => {
+    if (Platform.OS === 'android') {
+      Linking.sendIntent('android.settings.WIFI_SETTINGS').catch(() =>
+        Linking.openSettings()
       );
-      setStatus('error');
-      lockRef.current = false;
-      setScanned(false);
+    } else {
+      Linking.openURL('App-Prefs:root=WIFI').catch(() => Linking.openSettings());
     }
   };
 
-  if (!permission) {
+  // ─── Connexion TCP à l'hôte (étape finale) ────────────────────
+  const connectToGame = async (data) => {
+    setPhase('connecting');
+    try {
+      setRole('guest');
+      await startAsGuest(data.ip, data.port);
+      setConnected(true);
+      navigation.replace('Lobby', { isGuest: true, skipManualEntry: true });
+    } catch (e) {
+      console.error('Erreur connexion partie:', e);
+      setErrorMsg(e?.message || "Impossible de joindre l'hôte.");
+      setPhase('error');
+    }
+  };
+
+  // ─── Rejoindre le Wi-Fi puis la partie ────────────────────────
+  const joinThenConnect = async (data) => {
+    setPhase('joining');
+    try {
+      if (data.ssid && isWifiJoinSupported()) {
+        await joinWifiNetwork(data.ssid, data.password);
+      } else if (data.ssid && !isWifiJoinSupported()) {
+        // Pas d'auto-join sur cette plateforme : guidage manuel
+        setPayload(data);
+        setPhase('manual-wifi');
+        return;
+      }
+      await connectToGame(data);
+    } catch (e) {
+      console.warn('Join Wi-Fi échoué:', e?.message);
+      // L'auto-join a échoué : on guide l'utilisateur pas à pas
+      setPayload(data);
+      setPhase('manual-wifi');
+    }
+  };
+
+  // ─── QR scanné ────────────────────────────────────────────────
+  const handleBarcodeScanned = async ({ data }) => {
+    if (lockRef.current) return;
+    lockRef.current = true;
+
+    const decoded = decodeQrPayload(data);
+    if (!decoded) {
+      setErrorMsg(
+        "Ce QR code n'est pas un code de connexion de Passion. Demande à ton ami de régénérer le QR depuis « Créer une partie »."
+      );
+      setPhase('bad-qr');
+      lockRef.current = false;
+      return;
+    }
+
+    setPayload(decoded);
+    setHotspotCredentials(decoded.ssid || '', decoded.password || '');
+    setHostIpAddress(decoded.ip);
+    setHostPort(decoded.port);
+
+    // QR Wi-Fi standard (sans IP de jeu) → connexion manuelle guidée
+    if (!decoded.ip) {
+      setErrorMsg(
+        "Ce QR contient le réseau Wi-Fi mais pas l'adresse de la partie. Utilise « Créer une partie » sur le téléphone de l'ami, ou connecte-toi manuellement."
+      );
+      setPhase('manual-wifi');
+      lockRef.current = false;
+      return;
+    }
+
+    await joinThenConnect(decoded);
+    lockRef.current = false;
+  };
+
+  // ═══════════ Écran caméra (scan) ═══════════
+  if (phase === 'scan' || phase === 'bad-qr') {
     return (
-      <ScreenWrapper centered>
-        <ActivityIndicator color={colors.primary} />
-      </ScreenWrapper>
-    );
-  }
-
-  if (!permission.granted) {
-    return (
-      <ScreenWrapper centered padding={spacing.xl}>
-        <StatusBar barStyle="light-content" backgroundColor={colors.background} />
-        <PageHeader
-          breadcrumb={['Accueil', 'Duel de Mots', 'Rejoindre un ami']}
-          onBack={() => navigation.goBack()}
+      <View style={styles.container}>
+        <StatusBar barStyle="light-content" />
+        <CameraView
+          style={StyleSheet.absoluteFill}
+          facing="back"
+          barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
+          onBarcodeScanned={phase === 'scan' ? handleBarcodeScanned : undefined}
         />
-        <View style={styles.permissionIconCircle}>
-          <Ionicons name="camera" size={40} color={colors.ink} />
-        </View>
-        <Text style={styles.permissionTitle}>Accès à l'appareil photo</Text>
-        <Text style={styles.permissionText}>
-          On a besoin de la caméra pour scanner le QR code de ton adversaire.
-        </Text>
-        <Button
-          title="Autoriser la caméra"
-          icon="camera"
-          onPress={requestPermission}
-          size="large"
-          fullWidth
-          style={{ marginTop: spacing.xl }}
-        />
-      </ScreenWrapper>
-    );
-  }
 
-  return (
-    <View style={styles.container}>
-      <StatusBar barStyle="light-content" />
-      <CameraView
-        style={StyleSheet.absoluteFill}
-        facing="back"
-        barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
-        onBarcodeScanned={scanned ? undefined : handleBarcodeScanned}
-      />
-
-      {/* Overlay */}
-      <View style={styles.overlay}>
-        <View style={styles.topBar}>
+        <View style={styles.overlay}>
           <PageHeader
             breadcrumb={['Accueil', 'Duel de Mots', 'Scanner']}
             onBack={() => navigation.goBack()}
             dark
           />
-        </View>
 
-        <View style={styles.frameWrap}>
-          <View style={styles.frame}>
-            <View style={[styles.corner, styles.cornerTL]} />
-            <View style={[styles.corner, styles.cornerTR]} />
-            <View style={[styles.corner, styles.cornerBL]} />
-            <View style={[styles.corner, styles.cornerBR]} />
+          <View style={styles.frameWrap}>
+            <View style={styles.frame}>
+              <View style={[styles.corner, styles.cornerTL]} />
+              <View style={[styles.corner, styles.cornerTR]} />
+              <View style={[styles.corner, styles.cornerBL]} />
+              <View style={[styles.corner, styles.cornerBR]} />
+            </View>
+            <Text style={styles.instruction}>
+              {phase === 'bad-qr'
+                ? 'Réessaie avec le QR affiché sur le téléphone de ton ami'
+                : 'Vise le QR code affiché sur le téléphone de ton ami'}
+            </Text>
+
+            {phase === 'bad-qr' && (
+              <View style={[styles.statusCard, styles.errorCard]}>
+                <Ionicons name="warning" size={20} color={colors.danger} />
+                <Text style={[styles.statusText, { color: colors.danger }]}>{errorMsg}</Text>
+              </View>
+            )}
           </View>
-          <Text style={styles.instruction}>
-            Vise le QR code affiché sur le téléphone de ton adversaire
-          </Text>
+        </View>
+      </View>
+    );
+  }
+
+  // ═══════════ Étapes de connexion (avec instructions) ═══════════
+  const isJoining = phase === 'joining';
+  const isConnecting = phase === 'connecting';
+  const isManual = phase === 'manual-wifi';
+  const isError = phase === 'error';
+
+  return (
+    <ScreenWrapper padding={0}>
+      <StatusBar barStyle="light-content" backgroundColor={colors.background} />
+      <PageHeader
+        breadcrumb={['Accueil', 'Duel de Mots', 'Connexion']}
+        onBack={() => navigation.goBack()}
+      />
+
+      <View style={styles.content}>
+        <Text style={styles.title}>Connexion à la partie</Text>
+
+        {/* Étapes visuelles */}
+        <View style={styles.stepsCard}>
+          <StepRow done label="QR code lu" detail={payload?.ssid || ''} />
+          <StepRow
+            active={isJoining || isManual}
+            done={isConnecting}
+            label="Rejoindre le réseau de l'ami"
+            detail={payload?.ssid || ''}
+          />
+          <StepRow
+            active={isConnecting}
+            done={false}
+            label="Se connecter à la partie"
+            detail={payload?.ip ? `${payload.ip}:${payload.port}` : ''}
+          />
         </View>
 
-        {status !== '' && status !== 'error' && (
-          <View style={styles.statusCard}>
-            <ActivityIndicator color={colors.primary} />
-            <Text style={styles.statusText}>
-              {status === 'joining-wifi'
-                ? 'Connexion au Wi-Fi de ton adversaire...'
+        {(isJoining || isConnecting) && (
+          <View style={styles.waitingBox}>
+            <ActivityIndicator color={colors.gold} />
+            <Text style={styles.waitingText}>
+              {isJoining
+                ? 'Connexion au réseau de ton ami...'
                 : 'Connexion à la partie...'}
             </Text>
           </View>
         )}
 
-        {status === 'error' && (
-          <View style={[styles.statusCard, styles.errorCard]}>
-            <Ionicons name="warning" size={20} color={colors.danger} />
-            <Text style={[styles.statusText, { color: colors.danger }]}>{errorMsg}</Text>
+        {/* Échec Wi-Fi auto : on explique EXACTEMENT quoi faire */}
+        {isManual && (
+          <View style={styles.helpCard}>
+            <Ionicons name="hand-left" size={22} color={colors.gold} />
+            <Text style={styles.helpTitle}>Rejoins le réseau à la main</Text>
+            <Text style={styles.helpText}>
+              Ton téléphone n'a pas pu rejoindre automatiquement le réseau de
+              ton ami. C'est normal sur certains téléphones :
+            </Text>
+            <View style={styles.helpStep}>
+              <Text style={styles.helpStepText}>
+                1. Ouvre les réglages Wi-Fi (bouton ci-dessous){'\n'}
+                2. Rejoins le réseau{' '}
+                <Text style={styles.helpStrong}>« {payload?.ssid || 'de ton ami'} »</Text>
+                {payload?.password ? (
+                  <>
+                    {'\n'}3. Mot de passe :{' '}
+                    <Text style={styles.helpStrong}>{payload.password}</Text>
+                  </>
+                ) : null}
+                {'\n'}{payload?.password ? '4' : '3'}. Reviens dans l'app et appuie
+                sur « C'est fait »
+              </Text>
+            </View>
+
+            <Button
+              title="Ouvrir les réglages Wi-Fi"
+              icon="settings"
+              variant="secondary"
+              size="medium"
+              fullWidth
+              onPress={openWifiSettings}
+            />
+            <Button
+              title="C'est fait, se connecter"
+              icon="checkmark"
+              size="large"
+              fullWidth
+              onPress={() => payload && connectToGame(payload)}
+            />
+            <TouchableOpacity
+              style={styles.retryLink}
+              onPress={() => payload && joinThenConnect(payload)}
+            >
+              <Text style={styles.retryLinkText}>Réessayer la connexion automatique</Text>
+            </TouchableOpacity>
           </View>
+        )}
+
+        {/* Échec connexion TCP */}
+        {isError && (
+          <View style={styles.helpCard}>
+            <Ionicons name="warning" size={22} color={colors.danger} />
+            <Text style={styles.helpTitle}>Connexion impossible</Text>
+            <Text style={styles.helpText}>{errorMsg}</Text>
+            <Button
+              title="Réessayer"
+              icon="refresh"
+              size="large"
+              fullWidth
+              onPress={() => payload && connectToGame(payload)}
+            />
+            <Button
+              title="Connexion manuelle (IP)"
+              icon="globe-outline"
+              variant="neutral"
+              size="medium"
+              fullWidth
+              onPress={() => navigation.navigate('Lobby', { isGuest: true, manual: true })}
+            />
+          </View>
+        )}
+      </View>
+    </ScreenWrapper>
+  );
+}
+
+// ─── Ligne d'étape ─────────────────────────────────────────────
+function StepRow({ label, detail, active, done }) {
+  return (
+    <View style={styles.stepRow}>
+      <View
+        style={[
+          styles.stepIcon,
+          done && styles.stepIconDone,
+          active && !done && styles.stepIconActive,
+        ]}
+      >
+        {done ? (
+          <Ionicons name="checkmark" size={13} color={colors.ink} />
+        ) : active ? (
+          <ActivityIndicator size="small" color={colors.gold} />
+        ) : (
+          <View style={styles.stepDot} />
+        )}
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text style={[styles.stepLabel, done && styles.stepLabelDone]}>{label}</Text>
+        {!!detail && (
+          <Text style={styles.stepDetail} numberOfLines={1}>
+            {detail}
+          </Text>
         )}
       </View>
     </View>
@@ -187,12 +337,10 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'space-between',
   },
-  topBar: {
-    // PageHeader gère son propre paddingTop (safe area)
-  },
   frameWrap: {
     alignItems: 'center',
     gap: spacing.xl,
+    marginBottom: spacing.xxxl,
   },
   frame: {
     width: 250,
@@ -202,7 +350,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     width: 40,
     height: 40,
-    borderColor: colors.secondary,
+    borderColor: colors.gold,
   },
   cornerTL: {
     top: 0,
@@ -235,55 +383,153 @@ const styles = StyleSheet.create({
   instruction: {
     color: colors.white,
     fontSize: typography.sizes.md,
-    fontWeight: typography.weights.semibold,
+    fontFamily: typography.fonts.sansSemibold,
     textAlign: 'center',
     paddingHorizontal: spacing.xxl,
+    textShadowColor: 'rgba(0,0,0,0.6)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 6,
   },
   statusCard: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    backgroundColor: colors.surface,
+    backgroundColor: 'rgba(244,92,135,0.16)',
+    borderWidth: 1,
+    borderColor: 'rgba(244,92,135,0.4)',
     marginHorizontal: spacing.xl,
-    marginBottom: spacing.xxxl,
     padding: spacing.lg,
     borderRadius: borderRadius.xl,
     ...shadows.lg,
   },
-  errorCard: {
-    backgroundColor: 'rgba(244,92,135,0.16)',
-    borderWidth: 1,
-    borderColor: 'rgba(244,92,135,0.4)',
-  },
+  errorCard: {},
   statusText: {
     flex: 1,
     fontSize: typography.sizes.sm,
-    fontWeight: typography.weights.semibold,
+    fontFamily: typography.fonts.sans,
+    color: colors.text.primary,
+    lineHeight: 18,
+  },
+
+  content: {
+    paddingHorizontal: spacing.xl,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.xxxl,
+    gap: spacing.lg,
+  },
+  title: {
+    fontSize: typography.sizes.xxl,
+    fontFamily: typography.fonts.display,
     color: colors.text.primary,
   },
 
-  // Permission screen
-  permissionIconCircle: {
-    width: 90,
-    height: 90,
+  stepsCard: {
+    backgroundColor: 'rgba(255,255,255,0.05)',
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.10)',
+    padding: spacing.lg,
+    gap: spacing.md,
+  },
+  stepRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  stepIcon: {
+    width: 26,
+    height: 26,
     borderRadius: borderRadius.full,
-    backgroundColor: colors.primary,
+    backgroundColor: 'rgba(255,255,255,0.07)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.16)',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: spacing.xl,
-    ...shadows.lg,
   },
-  permissionTitle: {
-    fontSize: typography.sizes.xxl,
-    fontWeight: typography.weights.extrabold,
-    color: colors.text.primary,
-    marginBottom: spacing.sm,
-    textAlign: 'center',
+  stepIconActive: {
+    borderColor: 'rgba(245,196,67,0.5)',
   },
-  permissionText: {
-    fontSize: typography.sizes.md,
+  stepIconDone: {
+    backgroundColor: colors.gold,
+    borderColor: colors.gold,
+  },
+  stepDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+    backgroundColor: 'rgba(255,255,255,0.3)',
+  },
+  stepLabel: {
+    fontSize: typography.sizes.sm,
+    fontFamily: typography.fonts.sansSemibold,
     color: colors.text.secondary,
-    textAlign: 'center',
-    lineHeight: 22,
+  },
+  stepLabelDone: {
+    color: colors.text.primary,
+  },
+  stepDetail: {
+    fontSize: 11,
+    fontFamily: typography.fonts.sans,
+    color: colors.text.tertiary,
+  },
+
+  waitingBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.md,
+    padding: spacing.lg,
+  },
+  waitingText: {
+    fontSize: typography.sizes.md,
+    fontFamily: typography.fonts.sans,
+    color: colors.text.secondary,
+  },
+
+  helpCard: {
+    backgroundColor: 'rgba(255,255,255,0.05)',
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.10)',
+    padding: spacing.xl,
+    gap: spacing.md,
+  },
+  helpTitle: {
+    fontSize: typography.sizes.lg,
+    fontFamily: typography.fonts.displayBold,
+    color: colors.text.primary,
+  },
+  helpText: {
+    fontSize: typography.sizes.sm,
+    fontFamily: typography.fonts.sans,
+    color: colors.text.secondary,
+    lineHeight: 19,
+  },
+  helpStep: {
+    backgroundColor: 'rgba(245,196,67,0.10)',
+    borderRadius: borderRadius.lg,
+    borderWidth: 1,
+    borderColor: 'rgba(245,196,67,0.25)',
+    padding: spacing.md,
+  },
+  helpStepText: {
+    fontSize: 13,
+    fontFamily: typography.fonts.sans,
+    color: colors.text.primary,
+    lineHeight: 21,
+  },
+  helpStrong: {
+    fontFamily: typography.fonts.sansBold,
+    color: colors.gold,
+  },
+  retryLink: {
+    alignSelf: 'center',
+    padding: spacing.sm,
+  },
+  retryLinkText: {
+    fontSize: typography.sizes.xs,
+    fontFamily: typography.fonts.sansSemibold,
+    color: colors.text.tertiary,
+    textDecorationLine: 'underline',
   },
 });

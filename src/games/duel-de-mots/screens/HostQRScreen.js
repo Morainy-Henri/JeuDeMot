@@ -10,7 +10,7 @@ import {
   Platform,
   Linking,
 } from 'react-native';
-import { useState, useCallback, useEffect } from 'react';
+import { useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import QRCode from 'react-native-qrcode-svg';
 import ScreenWrapper from '../../../shared/components/ScreenWrapper';
@@ -23,26 +23,23 @@ import { MESSAGE_TYPES } from '../utils/messageTypes';
 import { encodeQrPayload, guessHotspotGatewayIp } from '../utils/qrPayload';
 
 /**
- * HostQRScreen — Génère un QR code permettant à l'adversaire de rejoindre
- * la partie SANS aucun Wi-Fi/box/données mobiles existant.
+ * HostQRScreen — LE flux unique « Créer une partie » :
  *
- * Fonctionnement :
- * 1. L'hôte active le partage de connexion (hotspot personnel) de son
- *    téléphone — une fonctionnalité 100% native qui NE nécessite PAS
- *    d'accès internet.
- * 2. L'hôte indique le nom (SSID) et le mot de passe de ce hotspot
- *    (ceux qu'il a définis/vus en l'activant).
- * 3. L'app démarre le serveur de jeu et encode SSID + mot de passe + IP
- *    dans un QR code.
- * 4. L'adversaire scanne ce QR code : son téléphone rejoint automatiquement
- *    le hotspot puis se connecte à la partie, sans rien taper.
+ *   ① L'hôte active le partage de connexion (hotspot) de son téléphone
+ *   ② Il note le nom (SSID) + mot de passe de ce réseau
+ *   ③ Il appuie sur « Créer la partie » → un QR code s'affiche ;
+ *      l'ami le scanne dans « Rejoindre » et rejoint automatiquement.
+ *
+ * L'IP du QR est la VRAIE IP lue sur le téléphone (plus la devinée !).
  */
 export default function HostQRScreen({ navigation }) {
-  const [step, setStep] = useState('instructions'); // 'instructions' | 'form' | 'advanced' | 'sharing'
   const [ssid, setSsid] = useState('');
   const [password, setPassword] = useState('');
   const [manualIp, setManualIp] = useState('');
+  const [showAdvanced, setShowAdvanced] = useState(false);
   const [starting, setStarting] = useState(false);
+  const [created, setCreated] = useState(false);
+  const [gameIp, setGameIp] = useState('');
   const [connectedGuest, setConnectedGuest] = useState(false);
 
   const { setRole, setHostIpAddress, setHostPort, setHotspotCredentials, setConnected } =
@@ -54,143 +51,111 @@ export default function HostQRScreen({ navigation }) {
         Linking.openSettings()
       );
     } else {
-      // URL privée non garantie par Apple : simple best-effort, on retombe
-      // sur les réglages généraux si indisponible.
       Linking.openURL('App-Prefs:root=INTERNET_TETHERING').catch(() =>
         Linking.openSettings()
       );
     }
   };
 
-  const handleGenerate = async () => {
+  // ─── Créer la partie : serveur + QR (une seule action) ────────
+  const handleCreate = async () => {
     if (!ssid.trim()) {
-      Alert.alert('Erreur', 'Indique le nom (SSID) de ton hotspot.');
+      Alert.alert('Réseau manquant', 'Indique le nom (SSID) de ton partage de connexion.');
       return;
     }
     setStarting(true);
     try {
-      const gatewayIp = manualIp.trim() || guessHotspotGatewayIp(Platform.OS);
       const port = 8080;
 
-      setRole('host');
-      // On démarre le serveur : sur le hotspot, l'IP de l'hôte est
-      // presque toujours l'IP de la passerelle (gatewayIp).
-      await startAsHost(port);
+      // 1) Démarre le serveur de jeu et récupère la VRAIE IP du téléphone
+      const detectedIp = await startAsHost(port);
 
-      setHostIpAddress(gatewayIp);
+      // 2) IP dans le QR : priorité à la saisie manuelle, sinon la vraie IP,
+      //    sinon l'adresse passerelle standard en tout dernier recours.
+      const finalIp =
+        manualIp.trim() ||
+        (detectedIp && detectedIp !== '0.0.0.0'
+          ? detectedIp
+          : guessHotspotGatewayIp(Platform.OS));
+
+      setGameIp(finalIp);
+      setRole('host');
+      setHostIpAddress(finalIp);
       setHostPort(port);
       setHotspotCredentials(ssid.trim(), password);
 
-      setStep('sharing');
+      // 3) Écoute la connexion de l'ami
+      setHandlers({
+        onConnection: () => {
+          setConnected(true);
+          setConnectedGuest(true);
+          sendMessage(MESSAGE_TYPES.PLAYER_JOINED);
+        },
+        onDisconnection: () => {
+          setConnected(false);
+          setConnectedGuest(false);
+        },
+      });
+
+      setCreated(true);
     } catch (e) {
       console.error(e);
-      Alert.alert('Erreur', "Impossible de démarrer le serveur de partie.");
+      Alert.alert('Erreur', "Impossible de démarrer la partie. Réessaie.");
     } finally {
       setStarting(false);
     }
   };
-
-  const listenForGuest = useCallback(() => {
-    setHandlers({
-      onConnection: () => {
-        setConnected(true);
-        setConnectedGuest(true);
-        sendMessage(MESSAGE_TYPES.PLAYER_JOINED);
-      },
-      onDisconnection: () => {
-        setConnected(false);
-        setConnectedGuest(false);
-        Alert.alert('Déconnecté', "L'adversaire a été déconnecté.");
-      },
-    });
-  }, []);
-
-  // Écoute la connexion de l'invité dès qu'on atteint l'étape de partage.
-  useEffect(() => {
-    if (step === 'sharing') {
-      listenForGuest();
-    }
-  }, [step, listenForGuest]);
-
-  const gatewayIp = manualIp.trim() || guessHotspotGatewayIp(Platform.OS);
-  const qrValue = encodeQrPayload({
-    ssid: ssid.trim(),
-    password,
-    ip: gatewayIp,
-    port: 8080,
-  });
 
   const handleStartGame = () => {
     sendMessage(MESSAGE_TYPES.GAME_START);
     navigation.reset({ index: 0, routes: [{ name: 'ChooseWord' }] });
   };
 
-  // ═══════════════════ Étape 1 : instructions ═══════════════════
-  if (step === 'instructions') {
+  const qrValue = encodeQrPayload({
+    ssid: ssid.trim(),
+    password,
+    ip: gameIp,
+    port: 8080,
+  });
+
+  // ═══════════════ PHASE 1 : créer (3 étapes claires) ═══════════
+  if (!created) {
     return (
       <ScreenWrapper padding={0}>
         <StatusBar barStyle="light-content" backgroundColor={colors.background} />
         <PageHeader
-          breadcrumb={['Accueil', 'Mini-jeux', 'Duel de Mots', 'Créer une partie']}
+          breadcrumb={['Accueil', 'Duel de Mots', 'Créer une partie']}
           onBack={() => navigation.goBack()}
         />
 
         <View style={styles.content}>
-          <View style={styles.iconCircle}>
-            <Ionicons name="wifi" size={40} color={colors.white} />
-          </View>
-          <Text style={styles.title}>Crée un point d'accès direct</Text>
+          <Text style={styles.title}>Créer une partie</Text>
           <Text style={styles.subtitle}>
-            Pas besoin de box internet, de Wi-Fi d'école ni de données mobiles :
-            active simplement le partage de connexion (hotspot personnel) de ton
-            téléphone. C'est gratuit et fonctionne partout.
+            Pas besoin d'internet : les deux téléphones se parlent directement.
           </Text>
 
+          {/* Les 3 étapes */}
           <View style={styles.stepsCard}>
-            <Step number="1" text="Ouvre les réglages de partage de connexion" />
-            <Step number="2" text="Active le hotspot personnel / point d'accès Wi-Fi" />
-            <Step number="3" text="Note son nom (SSID) et son mot de passe" />
+            <Step
+              number="1"
+              text="Active le partage de connexion (hotspot) de ce téléphone"
+              action={
+                <TouchableOpacity style={styles.stepBtn} onPress={openHotspotSettings}>
+                  <Ionicons name="settings-outline" size={13} color={colors.gold} />
+                  <Text style={styles.stepBtnText}>Réglages</Text>
+                </TouchableOpacity>
+              }
+            />
+            <Step number="2" text="Note le nom (SSID) et le mot de passe de ce réseau" />
+            <Step number="3" text="Entre-les ci-dessous : ton ami scannera le QR généré" />
           </View>
 
-          <Button
-            title="Ouvrir les réglages"
-            icon="settings"
-            variant="secondary"
-            size="large"
-            fullWidth
-            onPress={openHotspotSettings}
-          />
-
-          <TouchableOpacity onPress={() => setStep('form')} style={styles.nextLink}>
-            <Text style={styles.nextLinkText}>J'ai activé mon hotspot, continuer</Text>
-            <Ionicons name="arrow-forward" size={18} color={colors.primary} />
-          </TouchableOpacity>
-        </View>
-      </ScreenWrapper>
-    );
-  }
-
-  // ═══════════════════ Étape 2 : saisie SSID / mot de passe ═══════════════════
-  if (step === 'form') {
-    return (
-      <ScreenWrapper padding={0}>
-        <StatusBar barStyle="light-content" backgroundColor={colors.background} />
-        <PageHeader
-          breadcrumb={['Accueil', 'Duel de Mots', 'Créer une partie', 'Hotspot']}
-          onBack={() => setStep('instructions')}
-        />
-
-        <View style={styles.content}>
-          <Text style={styles.title}>Infos de ton hotspot</Text>
-          <Text style={styles.subtitle}>
-            Renseigne exactement le nom et le mot de passe que tu as vus dans les réglages.
-          </Text>
-
+          {/* Formulaire */}
           <View style={styles.inputCard}>
             <Text style={styles.inputLabel}>NOM DU RÉSEAU (SSID)</Text>
             <TextInput
               style={styles.input}
-              placeholder="ex: iPhone de Jean"
+              placeholder="ex : AndroidAP_1234"
               placeholderTextColor={colors.text.tertiary}
               value={ssid}
               onChangeText={setSsid}
@@ -203,7 +168,7 @@ export default function HostQRScreen({ navigation }) {
             <Text style={styles.inputLabel}>MOT DE PASSE</Text>
             <TextInput
               style={styles.input}
-              placeholder="Mot de passe du hotspot"
+              placeholder="Clique sur l'œil du partage de connexion pour le voir"
               placeholderTextColor={colors.text.tertiary}
               value={password}
               onChangeText={setPassword}
@@ -213,19 +178,43 @@ export default function HostQRScreen({ navigation }) {
             />
           </View>
 
-          <TouchableOpacity onPress={() => setStep('advanced')} style={styles.advancedLink}>
+          {/* Option avancée */}
+          <TouchableOpacity
+            style={styles.advancedToggle}
+            onPress={() => setShowAdvanced((s) => !s)}
+          >
             <Ionicons name="options-outline" size={14} color={colors.text.tertiary} />
-            <Text style={styles.advancedLinkText}>Réglage avancé (IP de l'hôte)</Text>
+            <Text style={styles.advancedText}>
+              {showAdvanced ? 'Masquer' : 'Réglage avancé'} (adresse IP)
+            </Text>
           </TouchableOpacity>
 
+          {showAdvanced && (
+            <View style={styles.inputCard}>
+              <Text style={styles.inputLabel}>IP DU TÉLÉPHONE HÔTE</Text>
+              <TextInput
+                style={styles.input}
+                placeholder={guessHotspotGatewayIp(Platform.OS)}
+                placeholderTextColor={colors.text.tertiary}
+                value={manualIp}
+                onChangeText={setManualIp}
+                keyboardType="numeric"
+                autoCorrect={false}
+              />
+              <Text style={styles.advancedHint}>
+                Normalement détectée automatiquement. Ne change que si la connexion échoue.
+              </Text>
+            </View>
+          )}
+
           <Button
-            title="Générer le QR code"
+            title="Créer la partie"
             icon="qr-code"
             size="large"
             fullWidth
             loading={starting}
             disabled={starting}
-            onPress={handleGenerate}
+            onPress={handleCreate}
             style={{ marginTop: spacing.lg }}
           />
         </View>
@@ -233,69 +222,43 @@ export default function HostQRScreen({ navigation }) {
     );
   }
 
-  // ═══════════════════ Étape 2b : réglage avancé IP ═══════════════════
-  if (step === 'advanced') {
-    return (
-      <ScreenWrapper padding={0}>
-        <StatusBar barStyle="light-content" backgroundColor={colors.background} />
-        <PageHeader
-          breadcrumb={['Accueil', 'Duel de Mots', 'Créer une partie', 'IP de l\u2019hôte']}
-          onBack={() => setStep('form')}
-        />
-        <View style={styles.content}>
-          <Text style={styles.title}>Adresse IP de l'hôte</Text>
-          <Text style={styles.subtitle}>
-            Par défaut on utilise {guessHotspotGatewayIp(Platform.OS)}, l'adresse
-            standard d'un hotspot. Ne modifie que si la connexion échoue.
-          </Text>
-          <View style={styles.inputCard}>
-            <Text style={styles.inputLabel}>ADRESSE IP</Text>
-            <TextInput
-              style={styles.input}
-              placeholder={guessHotspotGatewayIp(Platform.OS)}
-              placeholderTextColor={colors.text.tertiary}
-              value={manualIp}
-              onChangeText={setManualIp}
-              keyboardType="numeric"
-              autoCorrect={false}
-            />
-          </View>
-          <Button
-            title="Valider"
-            icon="checkmark"
-            size="large"
-            fullWidth
-            onPress={() => setStep('form')}
-          />
-        </View>
-      </ScreenWrapper>
-    );
-  }
-
-  // ═══════════════════ Étape 3 : partage du QR code ═══════════════════
+  // ═══════════════ PHASE 2 : QR + attente de l'ami ═════════════
   return (
     <ScreenWrapper padding={0}>
       <StatusBar barStyle="light-content" backgroundColor={colors.background} />
       <PageHeader
-        breadcrumb={['Accueil', 'Duel de Mots', 'Créer une partie', 'QR code']}
+        breadcrumb={['Accueil', 'Duel de Mots', 'QR de connexion']}
         onBack={() => navigation.goBack()}
       />
 
       <View style={styles.content}>
         <Text style={styles.title}>Fais scanner ce code</Text>
         <Text style={styles.subtitle}>
-          Ton adversaire n'a qu'à ouvrir "Rejoindre un ami" puis scanner ce QR code.
+          Ton ami ouvre « Rejoindre une partie » et scanne ce QR : il rejoint
+          automatiquement.
         </Text>
 
         <View style={styles.qrCard}>
-          <QRCode value={qrValue} size={220} backgroundColor={colors.white} color="#2B1A05" />
+          <QRCode value={qrValue} size={210} backgroundColor={colors.white} color="#2B1A05" />
         </View>
 
-        <View style={styles.infoRow}>
-          <Ionicons name="wifi" size={16} color={colors.primary} />
-          <Text style={styles.infoText}>{ssid}</Text>
+        {/* Infos réseau (utiles en cas de connexion manuelle) */}
+        <View style={styles.netInfo}>
+          <View style={styles.netRow}>
+            <Ionicons name="wifi" size={15} color={colors.gold} />
+            <Text style={styles.netText} numberOfLines={1}>
+              {ssid.trim()}
+            </Text>
+          </View>
+          <View style={styles.netRow}>
+            <Ionicons name="globe-outline" size={15} color={colors.gold} />
+            <Text style={styles.netText}>
+              {gameIp}:8080
+            </Text>
+          </View>
         </View>
 
+        {/* Statut */}
         <View
           style={[
             styles.statusBadge,
@@ -322,74 +285,70 @@ export default function HostQRScreen({ navigation }) {
 
         {connectedGuest && (
           <Button
-            title="Démarrer la partie"
-            icon="rocket"
+            title="Commencer la partie"
+            icon="play"
             size="large"
             fullWidth
             onPress={handleStartGame}
             style={{ marginTop: spacing.lg }}
           />
         )}
+
+        <TouchableOpacity
+          style={styles.backToForm}
+          onPress={() => {
+            setCreated(false);
+            setConnectedGuest(false);
+            setConnected(false);
+          }}
+        >
+          <Text style={styles.backToFormText}>Modifier les infos réseau</Text>
+        </TouchableOpacity>
       </View>
     </ScreenWrapper>
   );
 }
 
-function Step({ number, text }) {
+// ─── Petits composants ─────────────────────────────────────────
+function Step({ number, text, action }) {
   return (
     <View style={styles.stepRow}>
       <View style={styles.stepNumber}>
         <Text style={styles.stepNumberText}>{number}</Text>
       </View>
       <Text style={styles.stepText}>{text}</Text>
+      {action}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  header: {
-    paddingTop: 60,
-    paddingHorizontal: spacing.xl,
-    paddingBottom: spacing.md,
-  },
   content: {
     paddingHorizontal: spacing.xl,
+    paddingTop: spacing.sm,
     paddingBottom: spacing.xxxl,
-    alignItems: 'center',
-  },
-  iconCircle: {
-    width: 90,
-    height: 90,
-    borderRadius: borderRadius.full,
-    backgroundColor: colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: spacing.xl,
-    ...shadows.lg,
+    gap: spacing.md,
   },
   title: {
     fontSize: typography.sizes.xxl,
-    fontWeight: typography.weights.extrabold,
+    fontFamily: typography.fonts.display,
     color: colors.text.primary,
-    textAlign: 'center',
-    marginBottom: spacing.sm,
   },
   subtitle: {
-    fontSize: typography.sizes.md,
+    fontSize: typography.sizes.sm,
+    fontFamily: typography.fonts.sans,
     color: colors.text.secondary,
-    textAlign: 'center',
-    lineHeight: 22,
-    marginBottom: spacing.xl,
+    lineHeight: 19,
+    marginTop: -spacing.xs,
   },
 
   stepsCard: {
-    width: '100%',
-    backgroundColor: colors.surface,
-    borderRadius: borderRadius.xxl,
+    backgroundColor: 'rgba(255,255,255,0.05)',
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.10)',
     padding: spacing.lg,
     gap: spacing.md,
-    marginBottom: spacing.xl,
-    ...shadows.md,
   },
   stepRow: {
     flexDirection: 'row',
@@ -397,102 +356,137 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   stepNumber: {
-    width: 28,
-    height: 28,
+    width: 26,
+    height: 26,
     borderRadius: borderRadius.full,
-    backgroundColor: colors.primary + '18',
+    backgroundColor: 'rgba(245,196,67,0.18)',
+    borderWidth: 1,
+    borderColor: 'rgba(245,196,67,0.45)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   stepNumberText: {
-    fontSize: typography.sizes.sm,
-    fontWeight: typography.weights.extrabold,
-    color: colors.primary,
+    fontSize: 12,
+    fontFamily: typography.fonts.sansBold,
+    color: colors.gold,
   },
   stepText: {
     flex: 1,
     fontSize: typography.sizes.sm,
-    color: colors.text.secondary,
-    fontWeight: typography.weights.medium,
+    fontFamily: typography.fonts.sans,
+    color: colors.text.primary,
+    lineHeight: 18,
   },
-
-  nextLink: {
+  stepBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.xs,
-    marginTop: spacing.xl,
-    padding: spacing.sm,
+    gap: 4,
+    backgroundColor: 'rgba(245,196,67,0.12)',
+    paddingHorizontal: spacing.md,
+    paddingVertical: 5,
+    borderRadius: borderRadius.full,
+    borderWidth: 1,
+    borderColor: 'rgba(245,196,67,0.35)',
   },
-  nextLinkText: {
-    color: colors.primary,
-    fontWeight: typography.weights.bold,
-    fontSize: typography.sizes.sm,
+  stepBtnText: {
+    fontSize: 11,
+    fontFamily: typography.fonts.sansBold,
+    color: colors.gold,
   },
 
   inputCard: {
-    width: '100%',
-    backgroundColor: colors.surface,
-    borderRadius: borderRadius.xl,
+    backgroundColor: 'rgba(255,255,255,0.05)',
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.10)',
     padding: spacing.lg,
-    marginBottom: spacing.md,
-    ...shadows.sm,
+    gap: spacing.sm,
   },
   inputLabel: {
-    fontSize: typography.sizes.xs,
-    fontWeight: typography.weights.bold,
+    fontSize: 10,
+    fontFamily: typography.fonts.sansBold,
     color: colors.text.tertiary,
-    letterSpacing: 1.5,
-    marginBottom: spacing.sm,
+    letterSpacing: 1.6,
   },
   input: {
-    fontSize: typography.sizes.lg,
-    fontWeight: typography.weights.semibold,
+    backgroundColor: colors.night,
+    borderRadius: borderRadius.lg,
+    borderWidth: 1,
+    borderColor: colors.border.medium,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: Platform.OS === 'ios' ? spacing.md : spacing.sm,
+    fontSize: typography.sizes.md,
+    fontFamily: typography.fonts.sans,
     color: colors.text.primary,
-    paddingVertical: spacing.xs,
   },
 
-  advancedLink: {
+  advancedToggle: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
-    marginBottom: spacing.md,
-    padding: spacing.sm,
+    alignSelf: 'flex-start',
   },
-  advancedLinkText: {
+  advancedText: {
     fontSize: typography.sizes.xs,
+    fontFamily: typography.fonts.sansSemibold,
     color: colors.text.tertiary,
-    fontWeight: typography.weights.semibold,
+    textDecorationLine: 'underline',
+  },
+  advancedHint: {
+    fontSize: 11,
+    fontFamily: typography.fonts.sans,
+    color: colors.text.tertiary,
+    lineHeight: 15,
   },
 
   qrCard: {
+    alignSelf: 'center',
     backgroundColor: colors.white,
-    padding: spacing.xl,
-    borderRadius: borderRadius.xxl,
-    marginBottom: spacing.lg,
+    borderRadius: 22,
+    padding: spacing.lg,
     ...shadows.lg,
   },
-  infoRow: {
+  netInfo: {
+    backgroundColor: 'rgba(255,255,255,0.05)',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.10)',
+    padding: spacing.md,
+    gap: spacing.sm,
+  },
+  netRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.xs,
-    marginBottom: spacing.lg,
+    gap: spacing.sm,
   },
-  infoText: {
-    fontSize: typography.sizes.md,
-    fontWeight: typography.weights.bold,
+  netText: {
+    flex: 1,
+    fontSize: typography.sizes.sm,
+    fontFamily: typography.fonts.sansSemibold,
     color: colors.text.primary,
+    letterSpacing: 0.4,
   },
 
   statusBadge: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: spacing.sm,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-    borderRadius: borderRadius.full,
+    padding: spacing.md,
+    borderRadius: borderRadius.lg,
   },
   statusText: {
     fontSize: typography.sizes.sm,
-    fontWeight: typography.weights.bold,
+    fontFamily: typography.fonts.sansBold,
+  },
+  backToForm: {
+    alignSelf: 'center',
+    padding: spacing.sm,
+  },
+  backToFormText: {
+    fontSize: typography.sizes.xs,
+    fontFamily: typography.fonts.sansSemibold,
+    color: colors.text.tertiary,
+    textDecorationLine: 'underline',
   },
 });

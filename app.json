@@ -14,6 +14,9 @@
     "newArchEnabled": false,
     "ios": {
       "supportsTablet": true,
+      "entitlements": {
+        "com.apple.developer.networking.HotspotConfiguration": true
+      },
       "infoPlist": {
         "NSCameraUsageDescription": "L'appareil photo est utilisé pour scanner le QR code de connexion entre les deux joueurs.",
         "NSLocalNetworkUsageDescription": "L'application a besoin d'accéder au réseau local pour connecter les deux téléphones (hotspot direct, sans internet).",

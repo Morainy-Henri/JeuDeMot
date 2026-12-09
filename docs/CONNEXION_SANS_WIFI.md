@@ -1,47 +1,66 @@
-# Connexion sans Wi-Fi/box/données mobiles — comment ça marche
+# La connexion entre les deux téléphones — comment ça marche
 
-L'objectif : que deux téléphones puissent jouer ensemble **sans box internet, sans
-Wi-Fi d'école, et sans données mobiles activées**.
+## Le principe en une phrase
 
-## Principe
+Les deux téléphones se parlent **directement**, sans internet : l'hôte crée
+son propre réseau Wi-Fi (son **partage de connexion**), l'ami y accède via un
+**QR code**, puis les deux jeux s'échangent les messages par une **connexion
+socket directe** (TCP).
 
-1. **L'hôte** active le **partage de connexion (hotspot personnel)** de son
-   téléphone. C'est une fonctionnalité native d'Android/iOS qui ne nécessite
-   **aucun accès Internet** — elle transforme simplement le téléphone en petit
-   point d'accès Wi-Fi local.
-2. Dans l'app, l'hôte va sur **"Créer une partie"** (`HostQRScreen`), indique le
-   nom (SSID) et le mot de passe de son hotspot (visibles dans les réglages),
-   puis l'app démarre son serveur de jeu et affiche un **QR code**.
-3. **L'invité** va sur **"Rejoindre un ami"** (`QRScanScreen`) et scanne ce QR
-   code :
-   - Le SSID + mot de passe + IP de l'hôte sont décodés (`utils/qrPayload.js`).
-   - Le téléphone de l'invité **rejoint automatiquement** ce réseau Wi-Fi via
-     `react-native-wifi-reborn` (`utils/wifiService.js`) — sans que l'utilisateur
-     ait besoin d'ouvrir ses réglages Wi-Fi.
-   - L'app se connecte ensuite au serveur de jeu de l'hôte en TCP
-     (`react-native-tcp-socket`, déjà utilisé par le jeu).
-4. Les deux téléphones sont maintenant connectés en pair-à-pair, sans aucun
-   accès Internet requis à aucune étape.
+C'est le même principe que les jeux de société en ligne type Jackbox, adapté
+téléphone à téléphone.
 
-## Fallback manuel
+## Le flux unique (3 + 3 étapes)
 
-Si les deux téléphones sont déjà sur le même réseau Wi-Fi (box internet, école,
-etc.), un lien "Connexion manuelle" reste disponible sur l'écran de sélection
-du rôle : l'invité peut alors entrer directement l'adresse IP de l'hôte
-(ancien flux, conservé pour compatibilité).
+### 📱 Téléphone A — « Créer une partie » (l'hôte)
 
-## Limites connues
+1. **Active le partage de connexion** (hotspot personnel) — c'est une
+   fonction native du téléphone, ça ne consomme pas de données.
+2. **Note le nom (SSID) et le mot de passe** de ce réseau.
+3. **Entre-les dans l'app et appuie sur « Créer la partie »** :
+   - l'app démarre un petit **serveur de jeu** sur le téléphone ;
+   - elle lit la **vraie adresse IP** du téléphone sur ce réseau (ex :
+     `192.168.43.1`) ;
+   - un **QR code** s'affiche avec tout : IP, port, réseau, mot de passe.
 
-- Nécessite un **build natif** (EAS Build / `expo-dev-client`), pas compatible
-  avec Expo Go, car `expo-camera` (scanner), `react-native-wifi-reborn`
-  (rejoindre le Wi-Fi automatiquement) et `react-native-tcp-socket` (jeu en
-  réseau) sont des modules natifs.
-- Sur Android, rejoindre automatiquement un réseau Wi-Fi nécessite la
-  permission de localisation (imposée par le système, aucune donnée de
-  position n'est utilisée par le jeu).
-- Sur iOS, l'API de connexion Wi-Fi automatique est plus restreinte : si la
-  connexion échoue automatiquement, on affiche un message clair invitant
-  l'utilisateur à rejoindre manuellement le hotspot indiqué à l'écran.
-- L'adresse IP de la passerelle du hotspot est déduite par défaut
-  (`192.168.43.1` sur Android, `172.20.10.1` sur iOS, valeurs standards) ; un
-  réglage avancé permet de la corriger si besoin.
+Quand l'ami est connecté, l'hôte appuie sur **« Commencer la partie »**.
+
+### 📱 Téléphone B — « Rejoindre une partie » (l'ami)
+
+1. **Scanne le QR code** affiché par l'hôte.
+2. L'app **rejoint automatiquement** le réseau de l'hôte. Si le téléphone
+   refuse (fréquent sur iOS ou certains Android), l'app affiche les
+   instructions exactes : rejoins le réseau à la main dans les réglages,
+   puis appuie sur « C'est fait ».
+3. L'app se **connecte automatiquement** à la partie → le jeu démarre.
+
+### 🆘 Secours (si le scan ne marche pas)
+
+Un lien discret « Connexion manuelle » permet de taper l'adresse IP affichée
+sur l'écran de l'hôte (les deux téléphones doivent alors être sur le même
+réseau).
+
+## Ce qu'il y a sous le capot
+
+| Étape | Technologie |
+|---|---|
+| Partage de réseau | Hotspot natif du téléphone (aucun internet) |
+| Transfert des infos de connexion | QR code (IP + port + SSID + mot de passe) |
+| Rejoindre le réseau automatiquement | `react-native-wifi-reborn` (+ `forceWifiUsageWithOptions` pour les réseaux sans internet sur Android) |
+| Communication entre les jeux | TCP direct (`react-native-tcp-socket`), messages JSON |
+| IP de l'hôte | Lue automatiquement (`expo-network`), avec repli sur l'IP passerelle standard (`192.168.43.1` Android / `172.20.10.1` iOS) |
+
+## Pourquoi ça peut échouer (et que fait l'app)
+
+| Problème | Comportement de l'app |
+|---|---|
+| iOS refuse la connexion Wi-Fi auto | Instructions exactes à l'écran + bouton « C'est fait » |
+| Android coupe le réseau « sans internet » | `forceWifiUsageWithOptions(noInternet)` force le routage |
+| L'IP devinée est fausse (Samsung : `192.168.49.1`…) | L'app lit la **vraie IP** ; réglage avancé en secours |
+| Le QR n'est pas reconnu | Message clair + rescan ; format tolérant (JSON, `PASSION\|ip\|port\|…`, QR Wi-Fi standard) |
+| Connexion TCP impossible | Timeout 12 s max + bouton « Réessayer » + connexion manuelle |
+
+## Test sans téléphones
+
+Sur navigateur (`npm run web`), un **adversaire simulé** remplace la connexion :
+on peut tester tout le parcours (création, choix du mot, partie, revanche).

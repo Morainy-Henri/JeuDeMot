@@ -24,7 +24,7 @@ export default function RoleSelectionScreen({ navigation }) {
         </View>
         <Text style={styles.title}>Prêt pour le duel ?</Text>
         <Text style={styles.subtitle}>
-          Connexion directe entre les deux téléphones, sans Internet
+          Un seul moyen de se connecter : un QR code, et c'est parti
         </Text>
       </View>
 
@@ -47,7 +47,7 @@ export default function RoleSelectionScreen({ navigation }) {
               </View>
             </View>
             <Text style={styles.choiceDesc}>
-              Génère un QR code, ton ami le scanne pour rejoindre
+              Active ton partage de connexion, puis génère le QR à faire scanner
             </Text>
           </View>
           <Ionicons name="chevron-forward-circle" size={26} color={colors.gold} />
@@ -70,7 +70,7 @@ export default function RoleSelectionScreen({ navigation }) {
               </View>
             </View>
             <Text style={styles.choiceDesc}>
-              Scanne le QR code affiché sur son téléphone
+              Scanne le QR code affiché sur le téléphone de ton ami
             </Text>
           </View>
           <Ionicons name="chevron-forward-circle" size={26} color={colors.mint} />
@@ -92,7 +92,7 @@ export default function RoleSelectionScreen({ navigation }) {
         onPress={() => navigation.navigate('Lobby', { isGuest: true, manual: true })}
       >
         <Text style={styles.manualLinkText}>
-          Vous êtes déjà sur le même Wi-Fi ? Connexion manuelle
+          Le scan ne marche pas ? Connexion manuelle (secours)
         </Text>
         <Ionicons name="chevron-forward" size={14} color={colors.text.tertiary} />
       </TouchableOpacity>

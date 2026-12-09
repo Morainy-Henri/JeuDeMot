@@ -10,10 +10,45 @@ let handlers = {
 
 /**
  * Connecte l'invité au serveur de l'hôte
+ * Timeout explicite : jamais de blocage silencieux.
  */
-export const connectToHost = (ipAddress, port = 8080) => {
+export const connectToHost = (ipAddress, port = 8080, { timeout = 12000 } = {}) => {
   return new Promise((resolve, reject) => {
+    let settled = false;
+    let timeoutTimer = null;
+
+    const fail = (error) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timeoutTimer);
+      try {
+        if (socket) socket.destroy();
+      } catch (e) {
+        // ignore
+      }
+      socket = null;
+      reject(error);
+    };
+
+    const succeed = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timeoutTimer);
+      if (handlers.onConnection) handlers.onConnection();
+      resolve();
+    };
+
     try {
+      timeoutTimer = setTimeout(() => {
+        fail(
+          new Error(
+            `Délai dépassé en essayant de joindre ${ipAddress}:${port}. ` +
+              'Vérifie que les deux téléphones sont sur le même réseau ' +
+              "(partage de connexion de l'hôte activé et rejoint)."
+          )
+        );
+      }, timeout);
+
       socket = TcpSocket.createConnection(
         {
           port,
@@ -21,8 +56,7 @@ export const connectToHost = (ipAddress, port = 8080) => {
         },
         () => {
           console.log('Connecté à l\'hôte !');
-          if (handlers.onConnection) handlers.onConnection();
-          resolve();
+          succeed();
         }
       );
 
@@ -52,16 +86,27 @@ export const connectToHost = (ipAddress, port = 8080) => {
       socket.on('close', () => {
         console.log('Déconnecté de l\'hôte');
         socket = null;
+        if (!settled) {
+          // Fermeture AVANT connexion établie = échec
+          fail(new Error('La connexion a été fermée avant d’être établie.'));
+          return;
+        }
         if (handlers.onDisconnection) handlers.onDisconnection();
       });
 
       socket.on('error', (error) => {
         console.error('Erreur connexion:', error);
-        reject(error);
+        fail(
+          new Error(
+            `Impossible de joindre ${ipAddress}:${port} ` +
+              `(${error?.message || 'erreur réseau'}). ` +
+              "Vérifie que tu es bien sur le réseau de l'hôte."
+          )
+        );
       });
 
     } catch (error) {
-      reject(error);
+      fail(error);
     }
   });
 };
