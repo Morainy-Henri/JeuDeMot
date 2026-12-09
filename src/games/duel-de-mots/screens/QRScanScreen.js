@@ -8,7 +8,7 @@ import {
   Platform,
   Linking,
 } from 'react-native';
-import { useState, useRef, useCallback } from 'react';
+import { useState, useRef, useCallback, useEffect } from 'react';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
@@ -41,6 +41,15 @@ export default function QRScanScreen({ navigation }) {
 
   const { setRole, setHostIpAddress, setHostPort, setHotspotCredentials, setConnected } =
     useGameStore();
+
+  // 📷 Demande la permission caméra DÈS l'ouverture de l'écran
+  // (sans ça, la prévisualisation reste noire sur Android)
+  useEffect(() => {
+    if (permission && !permission.granted) {
+      requestPermission().catch(() => {});
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [permission?.granted]);
 
   // Réactive le scan quand on revient sur l'écran
   useFocusEffect(
@@ -166,44 +175,93 @@ export default function QRScanScreen({ navigation }) {
 
   // ═══════════ Écran caméra (scan) ═══════════
   if (phase === 'scan' || phase === 'bad-qr') {
+    const camReady = !!permission?.granted;
     return (
       <View style={styles.container}>
         <StatusBar barStyle="light-content" />
-        <CameraView
-          style={StyleSheet.absoluteFill}
-          facing="back"
-          barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
-          onBarcodeScanned={phase === 'scan' ? handleBarcodeScanned : undefined}
-        />
-
-        <View style={styles.overlay}>
-          <PageHeader
-            breadcrumb={['Accueil', 'Duel de Mots', 'Scanner']}
-            onBack={() => navigation.goBack()}
-            dark
+        {camReady ? (
+          <CameraView
+            style={StyleSheet.absoluteFill}
+            facing="back"
+            barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
+            onBarcodeScanned={phase === 'scan' ? handleBarcodeScanned : undefined}
           />
-
-          <View style={styles.frameWrap}>
-            <View style={styles.frame}>
-              <View style={[styles.corner, styles.cornerTL]} />
-              <View style={[styles.corner, styles.cornerTR]} />
-              <View style={[styles.corner, styles.cornerBL]} />
-              <View style={[styles.corner, styles.cornerBR]} />
-            </View>
-            <Text style={styles.instruction}>
-              {phase === 'bad-qr'
-                ? 'Réessaie avec le QR affiché sur le téléphone de ton ami'
-                : 'Vise le QR code affiché sur le téléphone de ton ami'}
-            </Text>
-
-            {phase === 'bad-qr' && (
-              <View style={[styles.statusCard, styles.errorCard]}>
-                <Ionicons name="warning" size={20} color={colors.danger} />
-                <Text style={[styles.statusText, { color: colors.danger }]}>{errorMsg}</Text>
+        ) : (
+          <View style={[StyleSheet.absoluteFill, styles.cameraOff]}>
+            {!permission ? (
+              <ActivityIndicator size="large" color={colors.gold} />
+            ) : (
+              <View style={styles.permissionCard}>
+                <Ionicons name="camera" size={38} color={colors.gold} />
+                <Text style={styles.permissionTitle}>Autorise la caméra</Text>
+                <Text style={styles.permissionText}>
+                  Elle sert uniquement à scanner le QR code affiché sur le téléphone
+                  de ton ami pour rejoindre la partie.
+                </Text>
+                {permission.canAskAgain !== false ? (
+                  <Button
+                    title="Autoriser la caméra"
+                    icon="camera"
+                    onPress={() => requestPermission()}
+                    variant="primary"
+                    size="md"
+                    style={{ marginTop: spacing.md, alignSelf: 'stretch' }}
+                  />
+                ) : (
+                  <Button
+                    title="Ouvrir les réglages"
+                    icon="settings"
+                    onPress={() => Linking.openSettings()}
+                    variant="primary"
+                    size="md"
+                    style={{ marginTop: spacing.md, alignSelf: 'stretch' }}
+                  />
+                )}
               </View>
             )}
           </View>
-        </View>
+        )}
+
+        {camReady && (
+          <View style={styles.overlay}>
+            <PageHeader
+              breadcrumb={['Accueil', 'Duel de Mots', 'Scanner']}
+              onBack={() => navigation.goBack()}
+              dark
+            />
+
+            <View style={styles.frameWrap}>
+              <View style={styles.frame}>
+                <View style={[styles.corner, styles.cornerTL]} />
+                <View style={[styles.corner, styles.cornerTR]} />
+                <View style={[styles.corner, styles.cornerBL]} />
+                <View style={[styles.corner, styles.cornerBR]} />
+              </View>
+              <Text style={styles.instruction}>
+                {phase === 'bad-qr'
+                  ? 'Réessaie avec le QR affiché sur le téléphone de ton ami'
+                  : 'Vise le QR code affiché sur le téléphone de ton ami'}
+              </Text>
+
+              {phase === 'bad-qr' && (
+                <View style={[styles.statusCard, styles.errorCard]}>
+                  <Ionicons name="warning" size={20} color={colors.danger} />
+                  <Text style={[styles.statusText, { color: colors.danger }]}>{errorMsg}</Text>
+                </View>
+              )}
+            </View>
+          </View>
+        )}
+
+        {!camReady && (
+          <View style={styles.overlay} pointerEvents="box-none">
+            <PageHeader
+              breadcrumb={['Accueil', 'Duel de Mots', 'Scanner']}
+              onBack={() => navigation.goBack()}
+              dark
+            />
+          </View>
+        )}
       </View>
     );
   }
@@ -371,6 +429,34 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.black,
+  },
+  cameraOff: {
+    backgroundColor: colors.black,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  permissionCard: {
+    margin: spacing.xl,
+    padding: spacing.xl,
+    borderRadius: borderRadius.xl,
+    backgroundColor: colors.night,
+    borderWidth: 1,
+    borderColor: colors.border.medium,
+    alignItems: 'center',
+  },
+  permissionTitle: {
+    marginTop: spacing.md,
+    fontSize: 20,
+    fontFamily: typography.fonts.sansBold,
+    color: colors.text.primary,
+  },
+  permissionText: {
+    marginTop: spacing.sm,
+    fontSize: 14,
+    fontFamily: typography.fonts.sans,
+    color: colors.text.secondary,
+    textAlign: 'center',
+    lineHeight: 20,
   },
   overlay: {
     flex: 1,

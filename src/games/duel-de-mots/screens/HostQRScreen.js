@@ -22,7 +22,7 @@ import useGameStore from '../store/gameStore';
 import { startAsHost, setHandlers, sendMessage } from '../utils/networkService';
 import { MESSAGE_TYPES } from '../utils/messageTypes';
 import { encodeQrPayload, guessHotspotGatewayIp } from '../utils/qrPayload';
-import { getCurrentSsid } from '../utils/wifiService';
+import { detectHotspotCredentials } from '../utils/hotspotService';
 
 /**
  * HostQRScreen — LE flux unique « Créer une partie » :
@@ -38,8 +38,8 @@ export default function HostQRScreen({ navigation }) {
   const [ssid, setSsid] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [manualIp, setManualIp] = useState('');
-  const [showAdvanced, setShowAdvanced] = useState(false);
+  const [autoDetected, setAutoDetected] = useState(false);
+  const [editMode, setEditMode] = useState(false);
   const [starting, setStarting] = useState(false);
   const [created, setCreated] = useState(false);
   const [gameIp, setGameIp] = useState('');
@@ -48,12 +48,14 @@ export default function HostQRScreen({ navigation }) {
   const { setRole, setHostIpAddress, setHostPort, setHotspotCredentials, setConnected } =
     useGameStore();
 
-  // ─── Remplissage automatique du réseau ─────────────────────────
-  // 1) la dernière utilisation (mémorisée sur le téléphone)
-  // 2) le SSID lu par le système si possible (best effort)
+  // ─── Remplissage AUTOMATIQUE du réseau ─────────────────────────
+  // 1) lecture directe de la config du hotspot dans Android (SSID+mdp)
+  // 2) SSID lu par le système (best effort)
+  // 3) dernière utilisation mémorisée sur le téléphone
   useEffect(() => {
     let cancelled = false;
     (async () => {
+      // Valeurs mémorisées (au cas où)
       let savedSsid = '';
       let savedPwd = '';
       try {
@@ -66,14 +68,17 @@ export default function HostQRScreen({ navigation }) {
       } catch (e) {
         // stockage indisponible : pas grave
       }
-      if (!cancelled && savedSsid) {
+      if (!cancelled && (savedSsid || savedPwd)) {
         setSsid((s) => s || savedSsid);
         setPassword((p) => p || savedPwd);
       }
-      // 2) tentative de lecture automatique
-      const detected = await getCurrentSsid();
+
+      // Détection automatique (la plus forte gagne)
+      const detected = await detectHotspotCredentials();
       if (!cancelled && detected) {
-        setSsid((s) => s || detected);
+        setSsid(detected.ssid || '');
+        if (detected.password) setPassword(detected.password);
+        setAutoDetected(true);
       }
     })();
     return () => {
@@ -106,13 +111,12 @@ export default function HostQRScreen({ navigation }) {
       // 1) Démarre le serveur de jeu et récupère la VRAIE IP du téléphone
       const detectedIp = await startAsHost(port);
 
-      // 2) IP dans le QR : priorité à la saisie manuelle, sinon la vraie IP,
-      //    sinon l'adresse passerelle standard en tout dernier recours.
+      // 2) IP dans le QR : la VRAIE IP détectée automatiquement,
+      //    sinon l'adresse passerelle standard en dernier recours.
       const finalIp =
-        manualIp.trim() ||
-        (detectedIp && detectedIp !== '0.0.0.0'
+        detectedIp && detectedIp !== '0.0.0.0'
           ? detectedIp
-          : guessHotspotGatewayIp(Platform.OS));
+          : guessHotspotGatewayIp(Platform.OS);
 
       setGameIp(finalIp);
       setRole('host');
@@ -194,83 +198,109 @@ export default function HostQRScreen({ navigation }) {
             />
             <Step
               number="2"
-              text="Vérifie le nom du réseau (souvent rempli tout seul) et son mot de passe"
+              text="Le nom du réseau et son mot de passe sont détectés automatiquement"
             />
             <Step number="3" text="Appuie sur « Créer la partie » : ton ami scannera le QR" />
           </View>
 
-          {/* Formulaire */}
-          <View style={styles.inputCard}>
-            <Text style={styles.inputLabel}>NOM DU RÉSEAU (SSID)</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="ex : AndroidAP_1234"
-              placeholderTextColor={colors.text.tertiary}
-              value={ssid}
-              onChangeText={setSsid}
-              autoCapitalize="none"
-              autoCorrect={false}
-            />
-          </View>
+          {/* Formulaire : AFFICHAGE AUTOMATIQUE (saisie en secours) */}
+          {autoDetected && !editMode ? (
+            <>
+              <View style={styles.inputCard}>
+                <Text style={styles.inputLabel}>NOM DU RÉSEAU (SSID)</Text>
+                <View style={styles.displayRow}>
+                  <Ionicons name="wifi" size={18} color={colors.gold} />
+                  <Text style={styles.displayValue}>{ssid || '—'}</Text>
+                </View>
+              </View>
 
-          <View style={styles.inputCard}>
-            <Text style={styles.inputLabel}>MOT DE PASSE</Text>
-            <View style={styles.passwordRow}>
-              <TextInput
-                style={[styles.input, { flex: 1 }]}
-                placeholder="Clique sur l'œil du partage de connexion pour le voir"
-                placeholderTextColor={colors.text.tertiary}
-                value={password}
-                onChangeText={setPassword}
-                autoCapitalize="none"
-                autoCorrect={false}
-                secureTextEntry={!showPassword}
-              />
+              <View style={styles.inputCard}>
+                <Text style={styles.inputLabel}>MOT DE PASSE</Text>
+                <View style={styles.displayRow}>
+                  <Text style={styles.displayValue}>
+                    {showPassword ? password || '—' : '•'.repeat(Math.max(8, password.length))}
+                  </Text>
+                  <TouchableOpacity
+                    style={styles.eyeBtn}
+                    onPress={() => setShowPassword((s) => !s)}
+                  >
+                    <Ionicons
+                      name={showPassword ? 'eye-off' : 'eye'}
+                      size={20}
+                      color={colors.gold}
+                    />
+                  </TouchableOpacity>
+                </View>
+              </View>
+
               <TouchableOpacity
-                style={styles.eyeBtn}
-                onPress={() => setShowPassword((s) => !s)}
+                style={styles.advancedToggle}
+                onPress={() => setEditMode(true)}
               >
-                <Ionicons
-                  name={showPassword ? 'eye-off' : 'eye'}
-                  size={20}
-                  color={colors.gold}
-                />
+                <Ionicons name="create-outline" size={14} color={colors.text.tertiary} />
+                <Text style={styles.advancedText}>Ces infos sont fausses ? Corriger</Text>
               </TouchableOpacity>
-            </View>
-            <Text style={styles.advancedHint}>
-              Astuce : si tu te trompes, ton ami verra « Réseau introuvable » ou
-              « Mot de passe incorrect » — rien de cassé, corrige et recommence.
-            </Text>
-          </View>
+            </>
+          ) : (
+            <>
+              <View style={styles.inputCard}>
+                <Text style={styles.inputLabel}>NOM DU RÉSEAU (SSID)</Text>
+                <TextInput
+                  style={styles.input}
+                  placeholder="ex : AndroidAP_1234"
+                  placeholderTextColor={colors.text.tertiary}
+                  value={ssid}
+                  onChangeText={setSsid}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                />
+              </View>
 
-          {/* Option avancée */}
-          <TouchableOpacity
-            style={styles.advancedToggle}
-            onPress={() => setShowAdvanced((s) => !s)}
-          >
-            <Ionicons name="options-outline" size={14} color={colors.text.tertiary} />
-            <Text style={styles.advancedText}>
-              {showAdvanced ? 'Masquer' : 'Réglage avancé'} (adresse IP)
-            </Text>
-          </TouchableOpacity>
+              <View style={styles.inputCard}>
+                <Text style={styles.inputLabel}>MOT DE PASSE</Text>
+                <View style={styles.passwordRow}>
+                  <TextInput
+                    style={[styles.input, { flex: 1 }]}
+                    placeholder="Clique sur l'œil du partage de connexion pour le voir"
+                    placeholderTextColor={colors.text.tertiary}
+                    value={password}
+                    onChangeText={setPassword}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    secureTextEntry={!showPassword}
+                  />
+                  <TouchableOpacity
+                    style={styles.eyeBtn}
+                    onPress={() => setShowPassword((s) => !s)}
+                  >
+                    <Ionicons
+                      name={showPassword ? 'eye-off' : 'eye'}
+                      size={20}
+                      color={colors.gold}
+                    />
+                  </TouchableOpacity>
+                </View>
+                <Text style={styles.advancedHint}>
+                  Astuce : si tu te trompes, ton ami verra « Réseau introuvable » ou
+                  « Mot de passe incorrect » — rien de cassé, corrige et recommence.
+                </Text>
+              </View>
+            </>
+          )}
 
-          {showAdvanced && (
-            <View style={styles.inputCard}>
-              <Text style={styles.inputLabel}>IP DU TÉLÉPHONE HÔTE</Text>
-              <TextInput
-                style={styles.input}
-                placeholder={guessHotspotGatewayIp(Platform.OS)}
-                placeholderTextColor={colors.text.tertiary}
-                value={manualIp}
-                onChangeText={setManualIp}
-                keyboardType="numeric"
-                autoCorrect={false}
-              />
-              <Text style={styles.advancedHint}>
-                Normalement détectée automatiquement. Ne change que si la connexion échoue.
+          {/* IP : AFFICHAGE uniquement, détectée automatiquement */}
+          <View style={styles.inputCard}>
+            <Text style={styles.inputLabel}>IP DU TÉLÉPHONE HÔTE</Text>
+            <View style={styles.displayRow}>
+              <Ionicons name="phone-portrait-outline" size={18} color={colors.gold} />
+              <Text style={styles.displayValue}>
+                {gameIp || guessHotspotGatewayIp(Platform.OS)}
               </Text>
             </View>
-          )}
+            <Text style={styles.advancedHint}>
+              Détectée automatiquement à la création de la partie — rien à saisir.
+            </Text>
+          </View>
 
           <Button
             title="Créer la partie"
@@ -488,6 +518,23 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
+  },
+  displayRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    backgroundColor: 'rgba(245,196,67,0.08)',
+    borderWidth: 1,
+    borderColor: 'rgba(245,196,67,0.25)',
+    borderRadius: borderRadius.lg,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+  },
+  displayValue: {
+    flex: 1,
+    fontSize: typography.sizes.md,
+    fontFamily: typography.fonts.sansSemibold,
+    color: colors.text.primary,
   },
   eyeBtn: {
     width: 46,
