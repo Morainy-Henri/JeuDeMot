@@ -40,12 +40,12 @@ export default function App() {
   }, []);
 
   if (!fontsReady) {
-    return <View style={{ flex: 1, backgroundColor: colors.backgroundDeep }} />;
+    return <View style={{ flex: 1, backgroundColor: '#1A080B' }} />;
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.backgroundDeep }}>
-      <StatusBar barStyle="light-content" backgroundColor={colors.backgroundDeep} />
+    <View style={{ flex: 1, backgroundColor: '#1A080B' }}>
+      <StatusBar barStyle="light-content" backgroundColor="#1A080B" />
       <AppNavigator />
     </View>
   );
