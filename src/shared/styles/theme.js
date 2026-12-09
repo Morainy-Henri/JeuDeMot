@@ -1,53 +1,73 @@
+/**
+ * Thème « Passion » — palette rouge / noir / jaune
+ * Inspirée de la maquette (fond rouge profond, doodles crème, accents dorés)
+ * et du style UI web (panneaux, tuiles 3D, boutons glossy avec relief).
+ *
+ * ⚠️ Toutes les couleurs sont en hex à 6 chiffres : de nombreux composants
+ * concatènent des suffixes d'opacité (ex: colors.primary + '18').
+ */
+
 export const colors = {
-  // Couleurs principales modernes
-  primary: '#6366F1',
-  primaryLight: '#818CF8',
-  primaryDark: '#4F46E5',
-  
-  secondary: '#10B981',
-  secondaryLight: '#34D399',
-  secondaryDark: '#059669',
-  
-  danger: '#EF4444',
-  dangerLight: '#F87171',
-  
-  warning: '#F59E0B',
-  
-  // Backgrounds
-  background: '#F8FAFC',
-  surface: '#FFFFFF',
-  surfaceHover: '#F1F5F9',
-  
-  // Gris (pour compatibilité)
+  // ─── Principales ───────────────────────────────────
+  primary: '#F5C443', // Or / jaune
+  primaryLight: '#FFDA78',
+  primaryDark: '#B88214',
+
+  secondary: '#45E0B7', // Menthe (succès, « à toi »)
+  secondaryLight: '#83F4D4',
+  secondaryDark: '#119A77',
+
+  danger: '#F45C87', // Rose (erreur, défaite)
+  dangerLight: '#FF7EA6',
+
+  warning: '#F5C443', // Ambre
+
+  // ─── Backgrounds (rouge profond / noir) ────────────
+  background: '#2A0A10',
+  backgroundDeep: '#180709',
+  night: '#20090E',
+  surface: '#4A0E16',
+  surfaceHover: '#5C101A',
+
+  // ─── Neutres teintés ───────────────────────────────
   gray: {
-    light: '#F1F5F9',
-    medium: '#CBD5E1',
-    dark: '#64748B',
+    light: '#3A0D14',
+    medium: '#5C101A',
+    dark: '#B09894',
   },
-  
-  // Texte
+
+  // ─── Texte (crème sur fond sombre) ─────────────────
   text: {
-    primary: '#0F172A',
-    secondary: '#64748B',
-    tertiary: '#94A3B8',
-    inverse: '#FFFFFF',
+    primary: '#F7EFE6',
+    secondary: '#C4A9A2',
+    tertiary: '#8A6B68',
+    inverse: '#2B1A05', // encre sur or
   },
-  
-  // Bordures
+
+  // ─── Bordures ──────────────────────────────────────
   border: {
-    light: '#E2E8F0',
-    medium: '#CBD5E1',
-    dark: '#94A3B8',
+    light: '#4A1620',
+    medium: '#6B2430',
+    dark: '#8A3440',
   },
-  
-  // Couleurs de fond avec opacité
-  overlay: 'rgba(15, 23, 42, 0.6)',
-  
-  // Statuts
-  success: '#10B981',
-  info: '#3B82F6',
-  
-  // Noir et blanc
+
+  overlay: 'rgba(12,5,7,0.62)',
+
+  // ─── Statuts ───────────────────────────────────────
+  success: '#45E0B7',
+  info: '#B39DFF',
+
+  // ─── Accents nommés (style web) ────────────────────
+  gold: '#F5C443',
+  goldLight: '#FFDA78',
+  goldDeep: '#B88214',
+  goldRim: '#A97512',
+  mint: '#45E0B7',
+  pink: '#F45C87',
+  lilac: '#B39DFF',
+  cream: '#F7EFE6',
+  ink: '#2B1A05',
+
   white: '#FFFFFF',
   black: '#000000',
 };
@@ -63,6 +83,15 @@ export const spacing = {
 };
 
 export const typography = {
+  // Polices chargées via @expo-google-fonts (cf. App.js)
+  fonts: {
+    display: 'BricolageGrotesque_800ExtraBold',
+    displayBold: 'BricolageGrotesque_700Bold',
+    sans: 'Outfit_500Medium',
+    sansRegular: 'Outfit_400Regular',
+    sansSemibold: 'Outfit_600SemiBold',
+    sansBold: 'Outfit_700Bold',
+  },
   sizes: {
     xs: 11,
     sm: 13,
@@ -109,51 +138,59 @@ export const shadows = {
   sm: {
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
+    shadowOpacity: 0.25,
     shadowRadius: 2,
     elevation: 2,
   },
   md: {
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
+    shadowOpacity: 0.3,
     shadowRadius: 8,
     elevation: 4,
   },
   lg: {
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
+    shadowOpacity: 0.35,
     shadowRadius: 16,
     elevation: 8,
   },
   xl: {
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.12,
+    shadowOpacity: 0.4,
     shadowRadius: 24,
     elevation: 12,
   },
   small: {
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
+    shadowOpacity: 0.28,
     shadowRadius: 4,
     elevation: 3,
   },
   medium: {
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
+    shadowOpacity: 0.32,
     shadowRadius: 6,
     elevation: 4,
   },
   large: {
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.2,
+    shadowOpacity: 0.38,
     shadowRadius: 8,
     elevation: 6,
+  },
+  // Lueur dorée (boutons / éléments mis en avant)
+  gold: {
+    shadowColor: '#F5C443',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.35,
+    shadowRadius: 18,
+    elevation: 10,
   },
 };
 

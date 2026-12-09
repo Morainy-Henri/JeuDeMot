@@ -16,14 +16,15 @@ import { Ionicons } from '@expo/vector-icons';
  * Garde la même API que l'ancien Button pour ne rien casser dans l'app.
  */
 
+// Style « web 3D » : dégradé glossy + relief sombre en bas
 const PALETTES = {
-  primary: { top: [colors.primaryLight, colors.primary], rim: colors.primaryDark, text: colors.white },
-  secondary: { top: [colors.secondaryLight, colors.secondary], rim: colors.secondaryDark, text: colors.white },
-  danger: { top: [colors.dangerLight, colors.danger], rim: '#991B1B', text: colors.white },
-  warning: { top: ['#FCD34D', colors.warning], rim: '#92400E', text: '#3F2A00' },
-  neutral: { top: [colors.white, colors.surfaceHover], rim: colors.border.medium, text: colors.text.primary },
-  outline: { top: [colors.white, colors.white], rim: colors.border.medium, text: colors.primary },
-  ghost: { top: ['transparent', 'transparent'], rim: 'transparent', text: colors.primary },
+  primary: { top: ['#FFDA78', '#F5C443'], rim: '#A97512', text: colors.ink },
+  secondary: { top: ['#83F4D4', '#45E0B7'], rim: '#0E9070', text: '#042F27' },
+  danger: { top: ['#FF7EA6', '#F45C87'], rim: '#A21B47', text: '#FFF5F8' },
+  warning: { top: ['#FFDA78', '#F5C443'], rim: '#A97512', text: colors.ink },
+  neutral: { top: [colors.surfaceHover, colors.surface], rim: colors.backgroundDeep, text: colors.text.primary },
+  outline: { top: ['transparent', 'transparent'], rim: 'transparent', text: colors.gold },
+  ghost: { top: ['transparent', 'transparent'], rim: 'transparent', text: colors.gold },
 };
 
 const SIZES = {
@@ -83,7 +84,7 @@ export default function Button({
           <View
             style={[
               styles.rim,
-              { backgroundColor: palette.rim, height: dims.height, borderRadius: borderRadius.full },
+              { backgroundColor: palette.rim, height: dims.height, borderRadius: borderRadius.xl },
             ]}
           />
         )}
@@ -93,10 +94,10 @@ export default function Button({
             styles.face,
             {
               height: dims.height,
-              borderRadius: borderRadius.full,
+              borderRadius: borderRadius.xl,
               transform: [{ translateY }],
               borderWidth: variant === 'outline' ? 2 : 0,
-              borderColor: colors.primary,
+              borderColor: colors.gold,
             },
           ]}
         >
@@ -106,7 +107,7 @@ export default function Button({
             end={{ x: 0, y: 1 }}
             style={[
               styles.gradient,
-              { borderRadius: borderRadius.full, paddingHorizontal: dims.paddingH },
+              { borderRadius: borderRadius.xl, paddingHorizontal: dims.paddingH },
             ]}
           >
             {!isFlat && variant !== 'outline' && (

@@ -11,7 +11,7 @@ import { CameraView, useCameraPermissions } from 'expo-camera';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import ScreenWrapper from '../../../shared/components/ScreenWrapper';
-import RoundIconButton from '../../../shared/components/RoundIconButton';
+import PageHeader from '../../../shared/components/PageHeader';
 import Button from '../../../shared/components/Button';
 import { colors, spacing, typography, borderRadius, shadows } from '../../../shared/styles/theme';
 import useGameStore from '../store/gameStore';
@@ -100,9 +100,13 @@ export default function QRScanScreen({ navigation }) {
   if (!permission.granted) {
     return (
       <ScreenWrapper centered padding={spacing.xl}>
-        <StatusBar barStyle="dark-content" backgroundColor={colors.background} />
+        <StatusBar barStyle="light-content" backgroundColor={colors.background} />
+        <PageHeader
+          breadcrumb={['Accueil', 'Duel de Mots', 'Rejoindre un ami']}
+          onBack={() => navigation.goBack()}
+        />
         <View style={styles.permissionIconCircle}>
-          <Ionicons name="camera" size={40} color={colors.white} />
+          <Ionicons name="camera" size={40} color={colors.ink} />
         </View>
         <Text style={styles.permissionTitle}>Accès à l'appareil photo</Text>
         <Text style={styles.permissionText}>
@@ -116,9 +120,6 @@ export default function QRScanScreen({ navigation }) {
           fullWidth
           style={{ marginTop: spacing.xl }}
         />
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.linkBtn}>
-          <Text style={styles.linkText}>Retour</Text>
-        </TouchableOpacity>
       </ScreenWrapper>
     );
   }
@@ -136,11 +137,10 @@ export default function QRScanScreen({ navigation }) {
       {/* Overlay */}
       <View style={styles.overlay}>
         <View style={styles.topBar}>
-          <RoundIconButton
-            icon="chevron-back"
-            size={44}
-            variant="neutral"
-            onPress={() => navigation.goBack()}
+          <PageHeader
+            breadcrumb={['Accueil', 'Duel de Mots', 'Scanner']}
+            onBack={() => navigation.goBack()}
+            dark
           />
         </View>
 
@@ -188,8 +188,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   topBar: {
-    paddingTop: 56,
-    paddingHorizontal: spacing.xl,
+    // PageHeader gère son propre paddingTop (safe area)
   },
   frameWrap: {
     alignItems: 'center',
@@ -252,7 +251,9 @@ const styles = StyleSheet.create({
     ...shadows.lg,
   },
   errorCard: {
-    backgroundColor: '#FEF2F2',
+    backgroundColor: 'rgba(244,92,135,0.16)',
+    borderWidth: 1,
+    borderColor: 'rgba(244,92,135,0.4)',
   },
   statusText: {
     flex: 1,
@@ -284,13 +285,5 @@ const styles = StyleSheet.create({
     color: colors.text.secondary,
     textAlign: 'center',
     lineHeight: 22,
-  },
-  linkBtn: {
-    marginTop: spacing.lg,
-    padding: spacing.sm,
-  },
-  linkText: {
-    color: colors.text.secondary,
-    fontWeight: typography.weights.semibold,
   },
 });

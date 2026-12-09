@@ -75,15 +75,17 @@ export const getRole = () => role;
  * Déconnexion propre
  */
 export const cleanup = () => {
+  // 1) On vide d'abord les handlers pour qu'aucun événement de fermeture
+  //    ne rappelle un écran pendant le teardown (évite les crashs de navigation).
+  globalHandlers = {
+    onMessage: null,
+    onConnection: null,
+    onDisconnection: null,
+  };
   if (role === 'host') {
     HostService.stopServer();
   } else if (role === 'guest') {
     GuestService.disconnect();
   }
   role = null;
-  globalHandlers = {
-    onMessage: null,
-    onConnection: null,
-    onDisconnection: null,
-  };
 };

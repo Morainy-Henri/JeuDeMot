@@ -89,9 +89,14 @@ export const startServer = (port = 8080) => {
  */
 export const sendToClient = (type, payload = {}) => {
   if (clientSocket) {
-    const message = createMessage(type, payload) + '\n';
-    clientSocket.write(message);
-    return true;
+    try {
+      const message = createMessage(type, payload) + '\n';
+      clientSocket.write(message);
+      return true;
+    } catch (error) {
+      console.warn('Envoi impossible (socket fermée ?):', error?.message);
+      return false;
+    }
   }
   console.warn('Pas de client connecté');
   return false;
@@ -114,14 +119,26 @@ export const setHostHandlers = ({
  * Arrête le serveur
  */
 export const stopServer = () => {
+  // Toujours tolérant : la fermeture ne doit jamais faire planter l'app
   if (clientSocket) {
-    clientSocket.destroy();
+    try {
+      clientSocket.destroy();
+    } catch (error) {
+      // socket déjà fermée
+    }
     clientSocket = null;
   }
   if (server) {
-    server.close();
+    try {
+      server.close();
+    } catch (error) {
+      // serveur déjà fermé
+    }
     server = null;
   }
+  messageHandler = null;
+  connectionHandler = null;
+  disconnectionHandler = null;
 };
 
 /**

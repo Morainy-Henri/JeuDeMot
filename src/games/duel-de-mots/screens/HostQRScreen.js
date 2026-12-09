@@ -14,7 +14,7 @@ import { useState, useCallback, useEffect } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import QRCode from 'react-native-qrcode-svg';
 import ScreenWrapper from '../../../shared/components/ScreenWrapper';
-import RoundIconButton from '../../../shared/components/RoundIconButton';
+import PageHeader from '../../../shared/components/PageHeader';
 import Button from '../../../shared/components/Button';
 import { colors, spacing, typography, borderRadius, shadows } from '../../../shared/styles/theme';
 import useGameStore from '../store/gameStore';
@@ -129,10 +129,11 @@ export default function HostQRScreen({ navigation }) {
   if (step === 'instructions') {
     return (
       <ScreenWrapper padding={0}>
-        <StatusBar barStyle="dark-content" backgroundColor={colors.background} />
-        <View style={styles.header}>
-          <RoundIconButton icon="chevron-back" size={44} onPress={() => navigation.goBack()} />
-        </View>
+        <StatusBar barStyle="light-content" backgroundColor={colors.background} />
+        <PageHeader
+          breadcrumb={['Accueil', 'Mini-jeux', 'Duel de Mots', 'Créer une partie']}
+          onBack={() => navigation.goBack()}
+        />
 
         <View style={styles.content}>
           <View style={styles.iconCircle}>
@@ -173,10 +174,11 @@ export default function HostQRScreen({ navigation }) {
   if (step === 'form') {
     return (
       <ScreenWrapper padding={0}>
-        <StatusBar barStyle="dark-content" backgroundColor={colors.background} />
-        <View style={styles.header}>
-          <RoundIconButton icon="chevron-back" size={44} onPress={() => setStep('instructions')} />
-        </View>
+        <StatusBar barStyle="light-content" backgroundColor={colors.background} />
+        <PageHeader
+          breadcrumb={['Accueil', 'Duel de Mots', 'Créer une partie', 'Hotspot']}
+          onBack={() => setStep('instructions')}
+        />
 
         <View style={styles.content}>
           <Text style={styles.title}>Infos de ton hotspot</Text>
@@ -235,10 +237,11 @@ export default function HostQRScreen({ navigation }) {
   if (step === 'advanced') {
     return (
       <ScreenWrapper padding={0}>
-        <StatusBar barStyle="dark-content" backgroundColor={colors.background} />
-        <View style={styles.header}>
-          <RoundIconButton icon="chevron-back" size={44} onPress={() => setStep('form')} />
-        </View>
+        <StatusBar barStyle="light-content" backgroundColor={colors.background} />
+        <PageHeader
+          breadcrumb={['Accueil', 'Duel de Mots', 'Créer une partie', 'IP de l\u2019hôte']}
+          onBack={() => setStep('form')}
+        />
         <View style={styles.content}>
           <Text style={styles.title}>Adresse IP de l'hôte</Text>
           <Text style={styles.subtitle}>
@@ -272,10 +275,11 @@ export default function HostQRScreen({ navigation }) {
   // ═══════════════════ Étape 3 : partage du QR code ═══════════════════
   return (
     <ScreenWrapper padding={0}>
-      <StatusBar barStyle="dark-content" backgroundColor={colors.background} />
-      <View style={styles.header}>
-        <RoundIconButton icon="chevron-back" size={44} onPress={() => navigation.goBack()} />
-      </View>
+      <StatusBar barStyle="light-content" backgroundColor={colors.background} />
+      <PageHeader
+        breadcrumb={['Accueil', 'Duel de Mots', 'Créer une partie', 'QR code']}
+        onBack={() => navigation.goBack()}
+      />
 
       <View style={styles.content}>
         <Text style={styles.title}>Fais scanner ce code</Text>
@@ -284,7 +288,7 @@ export default function HostQRScreen({ navigation }) {
         </Text>
 
         <View style={styles.qrCard}>
-          <QRCode value={qrValue} size={220} backgroundColor={colors.white} color={colors.text.primary} />
+          <QRCode value={qrValue} size={220} backgroundColor={colors.white} color="#2B1A05" />
         </View>
 
         <View style={styles.infoRow}>

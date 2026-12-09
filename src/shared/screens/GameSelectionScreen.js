@@ -2,7 +2,7 @@ import { StyleSheet, Text, View, TouchableOpacity, StatusBar } from 'react-nativ
 import { Ionicons } from '@expo/vector-icons';
 import { colors, spacing, typography, borderRadius, shadows } from '../styles/theme';
 import ScreenWrapper from '../components/ScreenWrapper';
-import RoundIconButton from '../components/RoundIconButton';
+import PageHeader from '../components/PageHeader';
 
 const GAMES = [
   {
@@ -10,8 +10,8 @@ const GAMES = [
     name: 'Duel de Mots',
     description: "Devine le mot de ton adversaire avant qu'il ne trouve le tien",
     icon: 'book',
-    color: colors.primary,
-    bgColor: colors.primary + '15',
+    color: colors.gold,
+    bgColor: 'rgba(245,196,67,0.14)',
     route: 'RoleSelection',
     available: true,
     tag: 'Populaire',
@@ -22,7 +22,7 @@ const GAMES = [
     description: 'Un nouveau mini-jeu arrive très bientôt...',
     icon: 'lock-closed',
     color: colors.gray.dark,
-    bgColor: colors.gray.light,
+    bgColor: 'rgba(255,255,255,0.06)',
     available: false,
   },
 ];
@@ -30,21 +30,17 @@ const GAMES = [
 export default function GameSelectionScreen({ navigation }) {
   return (
     <ScreenWrapper padding={0}>
-      <StatusBar barStyle="dark-content" backgroundColor={colors.background} />
+      <StatusBar barStyle="light-content" backgroundColor={colors.background} />
 
-      <View style={styles.header}>
-        <RoundIconButton
-          icon="chevron-back"
-          size={44}
-          onPress={() => navigation.goBack()}
-        />
-        <View style={styles.headerText}>
-          <Text style={styles.pageTitle}>Mini-jeux</Text>
-          <Text style={styles.pageSubtitle}>Choisis ton défi du moment</Text>
-        </View>
-      </View>
+      <PageHeader
+        breadcrumb={['Accueil', 'Mini-jeux']}
+        onBack={() => navigation.goBack()}
+      />
 
       <View style={styles.content}>
+        <Text style={styles.pageTitle}>Mini-jeux</Text>
+        <Text style={styles.pageSubtitle}>Choisis ton défi du moment</Text>
+
         {GAMES.map((game) => (
           <TouchableOpacity
             key={game.id}
@@ -54,7 +50,7 @@ export default function GameSelectionScreen({ navigation }) {
             activeOpacity={0.9}
           >
             <View style={[styles.gameIcon, { backgroundColor: game.bgColor }]}>
-              <Ionicons name={game.icon} size={32} color={game.color} />
+              <Ionicons name={game.icon} size={30} color={game.color} />
             </View>
 
             <View style={styles.gameInfo}>
@@ -70,7 +66,7 @@ export default function GameSelectionScreen({ navigation }) {
             </View>
 
             {game.available && (
-              <Ionicons name="arrow-forward-circle" size={28} color={game.color} />
+              <Ionicons name="chevron-forward-circle" size={26} color={game.color} />
             )}
           </TouchableOpacity>
         ))}
@@ -80,67 +76,49 @@ export default function GameSelectionScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingTop: 60,
+  content: {
     paddingHorizontal: spacing.xl,
-    paddingBottom: spacing.xl,
-    gap: spacing.md,
-  },
-  backButton: {
-    width: 44,
-    height: 44,
-    borderRadius: borderRadius.full,
-    backgroundColor: colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-    ...shadows.sm,
-  },
-  headerText: {
-    flex: 1,
+    gap: spacing.lg,
+    paddingTop: spacing.sm,
   },
   pageTitle: {
     fontSize: typography.sizes.xxl,
-    fontWeight: typography.weights.extrabold,
+    fontFamily: typography.fonts.display,
     color: colors.text.primary,
     letterSpacing: -0.3,
   },
   pageSubtitle: {
     fontSize: typography.sizes.sm,
+    fontFamily: typography.fonts.sans,
     color: colors.text.secondary,
-    marginTop: 2,
-  },
-
-  content: {
-    paddingHorizontal: spacing.xl,
-    gap: spacing.lg,
+    marginTop: -spacing.md,
+    marginBottom: spacing.sm,
   },
 
   gameCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.surface,
+    backgroundColor: 'rgba(255,255,255,0.05)',
     padding: spacing.lg,
-    borderRadius: borderRadius.xxl,
+    borderRadius: 26,
     gap: spacing.md,
-    borderWidth: 2,
-    borderColor: colors.border.light,
-    borderBottomWidth: 5,
-    borderBottomColor: colors.border.medium,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.10)',
+    borderBottomWidth: 4,
+    borderBottomColor: 'rgba(0,0,0,0.35)',
     ...shadows.md,
   },
   disabled: {
-    opacity: 0.6,
+    opacity: 0.55,
   },
   gameIcon: {
-    width: 64,
-    height: 64,
+    width: 62,
+    height: 62,
     borderRadius: borderRadius.xl,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 2,
-    borderColor: 'rgba(0,0,0,0.06)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.08)',
   },
   gameInfo: {
     flex: 1,
@@ -153,24 +131,29 @@ const styles = StyleSheet.create({
   },
   gameName: {
     fontSize: typography.sizes.lg,
-    fontWeight: typography.weights.bold,
+    fontFamily: typography.fonts.displayBold,
     color: colors.text.primary,
   },
   gameDesc: {
     fontSize: typography.sizes.sm,
+    fontFamily: typography.fonts.sans,
     color: colors.text.secondary,
     lineHeight: 18,
   },
 
   tag: {
-    backgroundColor: colors.warning + '20',
+    backgroundColor: 'rgba(245,196,67,0.18)',
     paddingHorizontal: spacing.sm,
     paddingVertical: 2,
     borderRadius: borderRadius.full,
+    borderWidth: 1,
+    borderColor: 'rgba(245,196,67,0.35)',
   },
   tagText: {
     fontSize: typography.sizes.xs,
-    fontWeight: typography.weights.bold,
-    color: colors.warning,
+    fontFamily: typography.fonts.sansBold,
+    color: colors.gold,
+    letterSpacing: 0.5,
+    textTransform: 'uppercase',
   },
 });

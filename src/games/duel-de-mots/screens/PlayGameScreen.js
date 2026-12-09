@@ -23,8 +23,7 @@ import ProposedLetters from '../components/ProposedLetters';
 import DuelHeader from '../components/DuelHeader';
 import GameInput from '../components/GameInput';
 import Confetti from '../components/Confetti';
-import TopBar from '../../../shared/components/TopBar';
-import RoundIconButton from '../../../shared/components/RoundIconButton';
+import PageHeader from '../../../shared/components/PageHeader';
 import EndScreen from '../components/EndScreen';
 import { sendMessage, setHandlers, cleanup as disconnectNetwork } from '../utils/networkService';
 import { MESSAGE_TYPES } from '../utils/messageTypes';
@@ -115,10 +114,14 @@ export default function PlayGameScreen({ navigation }) {
   // qui est la cause du bug "Rejouer / Quitter ne marche pas")
   const resetNavigationTo = useCallback(
     (routeName, params) => {
-      navigation.reset({
-        index: 0,
-        routes: [{ name: routeName, params }],
-      });
+      try {
+        navigation.reset({
+          index: 0,
+          routes: [{ name: routeName, params }],
+        });
+      } catch (e) {
+        console.error('Erreur navigation:', e);
+      }
     },
     [navigation]
   );
@@ -130,20 +133,37 @@ export default function PlayGameScreen({ navigation }) {
   // ─── Quitter la partie proprement ─────────────────────────────
   const leaveGame = useCallback(
     (targetRoute = 'GameSelection', { notify = true } = {}) => {
-      intentionalDisconnect.current = true;
-      if (notify) sendMessage(MESSAGE_TYPES.PLAYER_LEFT);
-      disconnectNetwork();
-      resetGame();
-      resetNavigationTo(targetRoute);
+      try {
+        intentionalDisconnect.current = true;
+        if (notify) {
+          try {
+            sendMessage(MESSAGE_TYPES.PLAYER_LEFT);
+          } catch (e) {
+            // socket déjà fermée : pas grave
+          }
+        }
+        try {
+          disconnectNetwork();
+        } catch (e) {
+          // la fermeture réseau ne doit jamais faire planter la navigation
+        }
+      } finally {
+        resetGame();
+        resetNavigationTo(targetRoute);
+      }
     },
     [resetGame, resetNavigationTo]
   );
 
   // ─── Rejouer : relance une manche en gardant la connexion ─────
   const restartMatch = useCallback(() => {
-    resetGameForReplay();
-    setRestartRequested(false);
-    resetNavigationTo('ChooseWord');
+    try {
+      resetGameForReplay();
+      setRestartRequested(false);
+      resetNavigationTo('ChooseWord');
+    } catch (e) {
+      console.error('Erreur restartMatch:', e);
+    }
   }, [resetGameForReplay, resetNavigationTo]);
 
   // ─── Bouton retour Android ───────────────────────────────────
@@ -164,9 +184,9 @@ export default function PlayGameScreen({ navigation }) {
         );
         return true;
       };
-      BackHandler.addEventListener('hardwareBackPress', onBackPress);
-      return () =>
-        BackHandler.removeEventListener('hardwareBackPress', onBackPress);
+      // ✅ API subscription (removeEventListener n'existe plus dans RN récents)
+      const subscription = BackHandler.addEventListener('hardwareBackPress', onBackPress);
+      return () => subscription.remove();
     }, [leaveGame])
   );
 
@@ -180,11 +200,17 @@ export default function PlayGameScreen({ navigation }) {
           intentionalDisconnect.current = false;
           return;
         }
+        if (winner) {
+          // La partie est déjà terminée : on reste sur l'écran de fin
+          // (pas de navigation intempestive, pas d'alerte).
+          setOpponentLeft(true);
+          return;
+        }
         Alert.alert('Déconnecté', 'La connexion a été perdue.');
         leaveGame('Home', { notify: false });
       },
     });
-  }, [proposedLetters, revealedLetters, myWordRevealedLetters, opponentProposedLetters]);
+  }, [proposedLetters, revealedLetters, myWordRevealedLetters, opponentProposedLetters, winner]);
 
   // ─── Victoire auto (toutes lettres révélées) ─────────────────
   useEffect(() => {
@@ -193,7 +219,11 @@ export default function PlayGameScreen({ navigation }) {
       const allPos = Array.from({ length: opponentWordLength }, (_, i) => i);
       if (allPos.every((pos) => revealedPos.has(pos))) {
         setWinner('player');
-        sendMessage(MESSAGE_TYPES.GAME_OVER, { winner: 'opponent' });
+        try {
+          sendMessage(MESSAGE_TYPES.GAME_OVER, { winner: 'opponent' });
+        } catch (e) {
+          // connexion déjà fermée
+        }
       }
     }
   }, [revealedLetters, opponentWordLength, winner]);
@@ -263,7 +293,9 @@ export default function PlayGameScreen({ navigation }) {
       }
 
       case MESSAGE_TYPES.GAME_OVER: {
-        setWinner(message.payload.winner);
+        // Ne jamais écraser un résultat déjà connu (évite les « victoires »
+        // volées quand l'autre quitte après la fin de la partie).
+        if (!winner) setWinner(message.payload.winner);
         break;
       }
 
@@ -272,7 +304,8 @@ export default function PlayGameScreen({ navigation }) {
         // que le futur onDisconnection nous fasse aussi partir vers Home.
         intentionalDisconnect.current = true;
         setOpponentLeft(true);
-        setWinner('player');
+        // On ne devient gagnant par forfait QUE si la partie n'est pas déjà finie.
+        if (!winner) setWinner('player');
         break;
       }
 
@@ -354,7 +387,12 @@ export default function PlayGameScreen({ navigation }) {
       return;
     }
     setRestartRequested(true);
-    sendMessage(MESSAGE_TYPES.RESTART_REQUEST);
+    try {
+      sendMessage(MESSAGE_TYPES.RESTART_REQUEST);
+    } catch (e) {
+      setRestartRequested(false);
+      Alert.alert('Impossible', "La connexion n'est plus disponible pour rejouer.");
+    }
   };
 
   const handleGoHome = () => {
@@ -399,7 +437,7 @@ export default function PlayGameScreen({ navigation }) {
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 0}
     >
-      <StatusBar barStyle="dark-content" backgroundColor={colors.background} />
+      <StatusBar barStyle="light-content" backgroundColor={colors.background} />
 
       {/* ─── Scrollable content ─── */}
       <ScrollView
@@ -410,30 +448,24 @@ export default function PlayGameScreen({ navigation }) {
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        {/* TopBar */}
-        <View style={styles.topBarRow}>
-          <RoundIconButton
-            icon="exit-outline"
-            variant="danger"
-            size={38}
-            onPress={() =>
-              Alert.alert(
-                'Abandonner ?',
-                'Si tu quittes, tu perdras la partie !',
-                [
-                  { text: 'Rester', style: 'cancel' },
-                  {
-                    text: 'Quitter',
-                    style: 'destructive',
-                    onPress: () => leaveGame('Home'),
-                  },
-                ]
-              )
-            }
-          />
-          <TopBar title="DUEL DE MOTS" icon="flash" style={styles.topBar} />
-          <View style={{ width: 38 }} />
-        </View>
+        {/* Header + fil d'Ariane (le bouton retour du header = quitter la partie) */}
+        <PageHeader
+          breadcrumb={['Accueil', 'Duel de Mots', 'Partie en cours']}
+          onBack={() =>
+            Alert.alert(
+              'Abandonner ?',
+              'Si tu quittes, tu perdras la partie !',
+              [
+                { text: 'Rester', style: 'cancel' },
+                {
+                  text: 'Quitter',
+                  style: 'destructive',
+                  onPress: () => leaveGame('GameSelection'),
+                },
+              ]
+            )
+          }
+        />
 
         {/* DuelHeader */}
         <DuelHeader
@@ -581,10 +613,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-  },
-  topBar: {
-    flex: 1,
-    marginBottom: spacing.xs,
   },
 
   // ─── Stats bar ──────────────────────────────────────

@@ -12,7 +12,7 @@ import { useState, useEffect } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import ScreenWrapper from '../../../shared/components/ScreenWrapper';
 import Button from '../../../shared/components/Button';
-import RoundIconButton from '../../../shared/components/RoundIconButton';
+import PageHeader from '../../../shared/components/PageHeader';
 import { colors, spacing, typography, borderRadius, shadows } from '../../../shared/styles/theme';
 import useGameStore from '../store/gameStore';
 import { startAsGuest, setHandlers, sendMessage } from '../utils/networkService';
@@ -76,15 +76,18 @@ export default function LobbyScreen({ navigation, route }) {
 
   return (
     <ScreenWrapper padding={0}>
-      <StatusBar barStyle="dark-content" backgroundColor={colors.background} />
+      <StatusBar barStyle="light-content" backgroundColor={colors.background} />
 
-      <View style={styles.headerWrap}>
-        <RoundIconButton icon="chevron-back" size={44} onPress={() => navigation.goBack()} />
-        <View style={[styles.roleBadge, { backgroundColor: colors.secondary + '18' }]}>
-          <Ionicons name="enter" size={16} color={colors.secondary} />
-          <Text style={[styles.roleBadgeText, { color: colors.secondary }]}>Invité</Text>
-        </View>
-      </View>
+      <PageHeader
+        breadcrumb={['Accueil', 'Duel de Mots', 'Salon']}
+        onBack={() => navigation.goBack()}
+        right={
+          <View style={[styles.roleBadge, { backgroundColor: colors.secondary + '22' }]}>
+            <Ionicons name="enter" size={16} color={colors.secondary} />
+            <Text style={[styles.roleBadgeText, { color: colors.secondary }]}>Invité</Text>
+          </View>
+        }
+      />
 
       <View style={styles.content}>
         <View style={styles.titleBlock}>

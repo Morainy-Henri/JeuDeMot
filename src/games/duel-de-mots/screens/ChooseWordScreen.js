@@ -12,6 +12,7 @@ import { useState, useEffect } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import ScreenWrapper from '../../../shared/components/ScreenWrapper';
 import Button from '../../../shared/components/Button';
+import PageHeader from '../../../shared/components/PageHeader';
 import { colors, spacing, typography, borderRadius, shadows } from '../../../shared/styles/theme';
 import useGameStore from '../store/gameStore';
 import { isWordValid, isWordFormatValid } from '../utils/wordUtils';
@@ -102,7 +103,7 @@ export default function ChooseWordScreen({ navigation }) {
   if (waitingOpponent) {
     return (
       <ScreenWrapper centered backgroundColor={colors.background}>
-        <StatusBar barStyle="dark-content" backgroundColor={colors.background} />
+        <StatusBar barStyle="light-content" backgroundColor={colors.background} />
 
         <View style={styles.successIconWrap}>
           <View style={styles.successIcon}>
@@ -133,15 +134,18 @@ export default function ChooseWordScreen({ navigation }) {
   // ===== Vue de saisie =====
   return (
     <ScreenWrapper padding={0}>
-      <StatusBar barStyle="dark-content" backgroundColor={colors.background} />
+      <StatusBar barStyle="light-content" backgroundColor={colors.background} />
 
-      {/* Header */}
-      <View style={styles.header}>
-        <View style={styles.stepBadge}>
-          <Ionicons name="create" size={16} color={colors.primary} />
-          <Text style={styles.stepText}>Étape 1/2</Text>
-        </View>
-      </View>
+      {/* Header + fil d'Ariane */}
+      <PageHeader
+        breadcrumb={['Accueil', 'Duel de Mots', 'Choisir un mot']}
+        right={
+          <View style={styles.stepBadge}>
+            <Ionicons name="create" size={16} color={colors.primary} />
+            <Text style={styles.stepText}>Étape 1/2</Text>
+          </View>
+        }
+      />
 
       <View style={styles.content}>
         {/* Titre */}

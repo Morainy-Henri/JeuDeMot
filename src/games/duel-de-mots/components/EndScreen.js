@@ -72,7 +72,7 @@ export default function EndScreen({
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="dark-content" backgroundColor={colors.background} />
+      <StatusBar barStyle="light-content" backgroundColor={colors.background} />
 
       {iWon && <Confetti active />}
 
@@ -115,7 +115,7 @@ export default function EndScreen({
           <Text
             style={[
               styles.title,
-              { color: iWon ? colors.secondaryDark : colors.danger },
+              { color: iWon ? colors.gold : colors.pink },
             ]}
           >
             {iWon ? 'VICTOIRE !' : 'DÉFAITE'}
@@ -148,9 +148,9 @@ export default function EndScreen({
                   ? 'Adversaire parti'
                   : restartRequested
                   ? 'En attente...'
-                  : 'Rejouer'
+                  : 'Revanche'
               }
-              icon={restartRequested ? 'hourglass' : 'refresh'}
+              icon={restartRequested ? 'hourglass' : 'swords'}
               variant="primary"
               size="large"
               fullWidth
@@ -198,6 +198,7 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: typography.sizes.hero,
+    fontFamily: typography.fonts.display,
     fontWeight: typography.weights.extrabold,
     letterSpacing: 1,
     textAlign: 'center',
@@ -205,6 +206,7 @@ const styles = StyleSheet.create({
   },
   subtitle: {
     fontSize: typography.sizes.md,
+    fontFamily: typography.fonts.sans,
     color: colors.text.secondary,
     textAlign: 'center',
     lineHeight: 22,
@@ -214,12 +216,14 @@ const styles = StyleSheet.create({
 
   wordCard: {
     width: '100%',
-    backgroundColor: colors.surface,
-    borderRadius: borderRadius.xxl,
+    backgroundColor: 'rgba(255,255,255,0.05)',
+    borderRadius: 26,
     padding: spacing.xl,
     alignItems: 'center',
     gap: spacing.xs,
     marginBottom: spacing.xxl,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.10)',
     ...shadows.md,
   },
   wordLabel: {

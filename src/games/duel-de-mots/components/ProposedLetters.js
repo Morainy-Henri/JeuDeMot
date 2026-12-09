@@ -273,7 +273,7 @@ const styles = StyleSheet.create({
     color: colors.text.secondary,
   },
   chipTextActive: {
-    color: colors.white,
+    color: colors.ink,
   },
 
   // ─── Inline (Moi/Lui) ───────────────────────────

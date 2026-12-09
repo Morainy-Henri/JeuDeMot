@@ -1,213 +1,209 @@
-import { StyleSheet, Text, View, StatusBar, ScrollView } from 'react-native';
+import {
+  StyleSheet,
+  Text,
+  View,
+  ImageBackground,
+  StatusBar,
+  TouchableOpacity,
+  Animated,
+} from 'react-native';
+import { useRef, useEffect } from 'react';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
-import Button from '../components/Button';
 import { colors, spacing, typography, borderRadius, shadows } from '../styles/theme';
 
+const HERO = require('../../assets/images/passion_hero.png');
+
+// Couleurs du logo « Passion » (lettres multicolores façon bubble)
+const LOGO_LETTERS = [
+  { letter: 'P', color: '#F45C87', rotate: '-4deg' },
+  { letter: 'a', color: '#F5C443', rotate: '3deg' },
+  { letter: 's', color: '#45E0B7', rotate: '-2deg' },
+  { letter: 's', color: '#F5C443', rotate: '4deg' },
+  { letter: 'i', color: '#F45C87', rotate: '-3deg' },
+  { letter: 'o', color: '#45E0B7', rotate: '2deg' },
+  { letter: 'n', color: '#F5C443', rotate: '-4deg' },
+];
+
 export default function HomeScreen({ navigation }) {
+  const playScale = useRef(new Animated.Value(0)).current;
+  const fadeIn = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    Animated.sequence([
+      Animated.timing(fadeIn, { toValue: 1, duration: 500, useNativeDriver: true }),
+      Animated.spring(playScale, {
+        toValue: 1,
+        friction: 5,
+        tension: 60,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, []);
+
   return (
-    <View style={styles.container}>
-      <StatusBar barStyle="dark-content" backgroundColor={colors.background} />
+    <ImageBackground source={HERO} style={styles.container} resizeMode="cover">
+      <StatusBar barStyle="light-content" backgroundColor={colors.backgroundDeep} />
 
-      <ScrollView
-        contentContainerStyle={styles.scroll}
-        showsVerticalScrollIndicator={false}
+      {/* Voiles pour fondre les bords de l'image avec le thème */}
+      <LinearGradient
+        colors={['rgba(24,7,9,0.55)', 'rgba(24,7,9,0)', 'rgba(24,7,9,0)', 'rgba(24,7,9,0.75)']}
+        style={StyleSheet.absoluteFill}
+      />
+
+      {/* ─── Logo « Passion » ─── */}
+      <Animated.View style={[styles.logoRow, { opacity: fadeIn }]}>
+        <Ionicons name="sparkles" size={18} color="#F5C443" style={styles.sparkleLeft} />
+        <View style={styles.logoLetters}>
+          {LOGO_LETTERS.map((item, index) => (
+            <Text
+              key={index}
+              style={[
+                styles.logoLetter,
+                {
+                  color: item.color,
+                  transform: [{ rotate: item.rotate }],
+                  textShadowColor: item.color + '66',
+                },
+              ]}
+            >
+              {item.letter}
+            </Text>
+          ))}
+        </View>
+        <Ionicons name="sparkles" size={18} color="#F45C87" style={styles.sparkleRight} />
+      </Animated.View>
+
+      {/* Espace libre : laisse respirer le doodle central */}
+      <View style={styles.spacer} />
+
+      {/* ─── Texte de bienvenue ─── */}
+      <Animated.View style={[styles.welcomeBlock, { opacity: fadeIn }]}>
+        <Text style={styles.welcome}>Bienvenue !</Text>
+        <Text style={styles.welcomeSub}>commençons l'aventure</Text>
+      </Animated.View>
+
+      {/* ─── Bouton play doré 3D ─── */}
+      <Animated.View
+        style={[
+          styles.playWrap,
+          { transform: [{ scale: playScale }] },
+        ]}
       >
-        {/* Header décoratif */}
-        <View style={styles.headerDecoration}>
-          <View style={[styles.blob, styles.blob1]} />
-          <View style={[styles.blob, styles.blob2]} />
-          <View style={[styles.blob, styles.blob3]} />
-        </View>
-
-        {/* Logo & Titre */}
-        <View style={styles.header}>
-          <View style={styles.logoContainer}>
-            <View style={styles.logoCircle}>
-              <Ionicons name="game-controller" size={52} color={colors.white} />
-            </View>
+        <TouchableOpacity
+          activeOpacity={0.85}
+          onPress={() => navigation.navigate('GameSelection')}
+        >
+          <View style={styles.playRim} />
+          <View style={styles.playFace}>
+            <LinearGradient
+              colors={['#FFDA78', '#F5C443', '#E8AD24']}
+              start={{ x: 0.5, y: 0 }}
+              end={{ x: 0.5, y: 1 }}
+              style={styles.playGradient}
+            >
+              <Ionicons name="play" size={44} color={colors.ink} style={styles.playIcon} />
+            </LinearGradient>
           </View>
-          <Text style={styles.title}>WordDuel</Text>
-          <Text style={styles.subtitle}>
-            Plateforme de mini-jeux multijoueurs
-          </Text>
-        </View>
+        </TouchableOpacity>
+      </Animated.View>
 
-        {/* CTA */}
-        <View style={styles.ctaContainer}>
-          <Button
-            title="Commencer à jouer"
-            onPress={() => navigation.navigate('GameSelection')}
-            icon="play"
-            size="large"
-            fullWidth
-          />
-        </View>
-
-        {/* Features */}
-        <View style={styles.features}>
-          <Text style={styles.sectionTitle}>Pourquoi WordDuel ?</Text>
-
-          <View style={styles.feature}>
-            <View style={[styles.featureIcon, { backgroundColor: colors.primary + '18' }]}>
-              <Ionicons name="people" size={26} color={colors.primary} />
-            </View>
-            <View style={styles.featureContent}>
-              <Text style={styles.featureTitle}>Multijoueur local</Text>
-              <Text style={styles.featureDesc}>Joue avec tes amis en Wi-Fi</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={20} color={colors.text.tertiary} />
-          </View>
-
-          <View style={styles.feature}>
-            <View style={[styles.featureIcon, { backgroundColor: colors.secondary + '18' }]}>
-              <Ionicons name="flash" size={26} color={colors.secondary} />
-            </View>
-            <View style={styles.featureContent}>
-              <Text style={styles.featureTitle}>Parties rapides</Text>
-              <Text style={styles.featureDesc}>5 à 10 minutes par partie</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={20} color={colors.text.tertiary} />
-          </View>
-
-          <View style={styles.feature}>
-            <View style={[styles.featureIcon, { backgroundColor: colors.warning + '18' }]}>
-              <Ionicons name="trophy" size={26} color={colors.warning} />
-            </View>
-            <View style={styles.featureContent}>
-              <Text style={styles.featureTitle}>Défis excitants</Text>
-              <Text style={styles.featureDesc}>Prouve ton talent linguistique</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={20} color={colors.text.tertiary} />
-          </View>
-        </View>
-      </ScrollView>
-    </View>
+      <View style={styles.bottomSpace} />
+    </ImageBackground>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.background,
-  },
-  scroll: {
-    flexGrow: 1,
-    paddingBottom: spacing.xxxl,
-  },
-
-  // Décoration en haut
-  headerDecoration: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    height: 320,
-    overflow: 'hidden',
-  },
-  blob: {
-    position: 'absolute',
-    borderRadius: borderRadius.full,
-    opacity: 0.15,
-  },
-  blob1: {
-    width: 200,
-    height: 200,
-    backgroundColor: colors.primary,
-    top: -50,
-    right: -50,
-  },
-  blob2: {
-    width: 150,
-    height: 150,
-    backgroundColor: colors.secondary,
-    top: 60,
-    left: -40,
-  },
-  blob3: {
-    width: 120,
-    height: 120,
-    backgroundColor: colors.warning,
-    top: 180,
-    right: 40,
-    opacity: 0.1,
-  },
-
-  // Header
-  header: {
+    backgroundColor: colors.backgroundDeep,
     alignItems: 'center',
-    paddingTop: 80,
-    paddingHorizontal: spacing.xl,
-    marginBottom: spacing.xxl,
-  },
-  logoContainer: {
-    marginBottom: spacing.xl,
-  },
-  logoCircle: {
-    width: 110,
-    height: 110,
-    borderRadius: borderRadius.full,
-    backgroundColor: colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-    ...shadows.xl,
-  },
-  title: {
-    fontSize: typography.sizes.hero,
-    fontWeight: typography.weights.extrabold,
-    color: colors.text.primary,
-    marginBottom: spacing.sm,
-    letterSpacing: -0.5,
-  },
-  subtitle: {
-    fontSize: typography.sizes.md,
-    color: colors.text.secondary,
-    textAlign: 'center',
   },
 
-  // CTA
-  ctaContainer: {
-    paddingHorizontal: spacing.xl,
-    marginBottom: spacing.xxxl,
-  },
-
-  // Features
-  features: {
-    paddingHorizontal: spacing.xl,
-    gap: spacing.md,
-  },
-  sectionTitle: {
-    fontSize: typography.sizes.lg,
-    fontWeight: typography.weights.bold,
-    color: colors.text.primary,
-    marginBottom: spacing.sm,
-  },
-  feature: {
+  // ─── Logo ──────────────────────────────────────────
+  logoRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.surface,
-    padding: spacing.lg,
-    borderRadius: borderRadius.xl,
-    gap: spacing.md,
-    ...shadows.sm,
+    marginTop: 64,
+    gap: spacing.sm,
   },
-  featureIcon: {
-    width: 52,
-    height: 52,
-    borderRadius: borderRadius.lg,
+  sparkleLeft: {
+    marginTop: -22,
+  },
+  sparkleRight: {
+    marginTop: -18,
+  },
+  logoLetters: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  logoLetter: {
+    fontSize: 58,
+    lineHeight: 66,
+    fontFamily: typography.fonts.display,
+    textShadowOffset: { width: 0, height: 3 },
+    textShadowRadius: 8,
+    marginHorizontal: -1,
+  },
+
+  spacer: {
+    flex: 1.35,
+  },
+
+  // ─── Bienvenue ─────────────────────────────────────
+  welcomeBlock: {
+    alignItems: 'center',
+    paddingHorizontal: spacing.xl,
+  },
+  welcome: {
+    fontSize: 36,
+    fontFamily: typography.fonts.display,
+    color: colors.cream,
+    letterSpacing: 0.5,
+    textShadowColor: 'rgba(0,0,0,0.45)',
+    textShadowOffset: { width: 0, height: 2 },
+    textShadowRadius: 10,
+  },
+  welcomeSub: {
+    marginTop: spacing.sm,
+    fontSize: 14,
+    fontFamily: typography.fonts.sans,
+    color: 'rgba(247,239,230,0.72)',
+    letterSpacing: 1.2,
+  },
+
+  // ─── Bouton play ───────────────────────────────────
+  playWrap: {
+    marginTop: spacing.xxl,
+    marginBottom: spacing.lg,
+  },
+  playRim: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 6,
+    height: 92,
+    borderRadius: borderRadius.full,
+    backgroundColor: '#A97512',
+  },
+  playFace: {
+    width: 92,
+    height: 92,
+    borderRadius: borderRadius.full,
+    overflow: 'hidden',
+    borderWidth: 3,
+    borderColor: 'rgba(255,218,120,0.9)',
+    ...shadows.gold,
+  },
+  playGradient: {
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  featureContent: {
-    flex: 1,
+  playIcon: {
+    marginLeft: 5, // compensation optique du triangle
   },
-  featureTitle: {
-    fontSize: typography.sizes.md,
-    color: colors.text.primary,
-    fontWeight: typography.weights.bold,
-    marginBottom: 2,
-  },
-  featureDesc: {
-    fontSize: typography.sizes.sm,
-    color: colors.text.secondary,
+  bottomSpace: {
+    height: 48,
   },
 });

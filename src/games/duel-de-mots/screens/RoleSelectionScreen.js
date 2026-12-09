@@ -1,28 +1,25 @@
 import { StyleSheet, Text, View, TouchableOpacity, StatusBar } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import ScreenWrapper from '../../../shared/components/ScreenWrapper';
-import RoundIconButton from '../../../shared/components/RoundIconButton';
+import PageHeader from '../../../shared/components/PageHeader';
 import { colors, spacing, typography, borderRadius, shadows } from '../../../shared/styles/theme';
 
 export default function RoleSelectionScreen({ navigation }) {
   return (
     <ScreenWrapper padding={0}>
-      <StatusBar barStyle="dark-content" backgroundColor={colors.background} />
+      <StatusBar barStyle="light-content" backgroundColor={colors.background} />
 
-      {/* Header */}
-      <View style={styles.header}>
-        <RoundIconButton
-          icon="chevron-back"
-          size={44}
-          onPress={() => navigation.goBack()}
-        />
-      </View>
+      {/* Header + fil d'Ariane (le bouton retour est DANS le header) */}
+      <PageHeader
+        breadcrumb={['Accueil', 'Mini-jeux', 'Duel de Mots']}
+        onBack={() => navigation.goBack()}
+      />
 
       {/* Hero */}
       <View style={styles.hero}>
         <View style={styles.heroIconWrap}>
           <View style={styles.heroIconCircle}>
-            <Ionicons name="people" size={48} color={colors.white} />
+            <Ionicons name="people" size={44} color={colors.ink} />
           </View>
         </View>
         <Text style={styles.title}>Prêt pour le duel ?</Text>
@@ -39,21 +36,21 @@ export default function RoleSelectionScreen({ navigation }) {
           onPress={() => navigation.navigate('HostQR')}
           style={styles.choiceCard}
         >
-          <View style={[styles.choiceIcon, { backgroundColor: colors.primary + '18' }]}>
-            <Ionicons name="qr-code" size={32} color={colors.primary} />
+          <View style={[styles.choiceIcon, { backgroundColor: 'rgba(245,196,67,0.14)' }]}>
+            <Ionicons name="qr-code" size={30} color={colors.gold} />
           </View>
           <View style={styles.choiceContent}>
             <View style={styles.choiceHeader}>
               <Text style={styles.choiceTitle}>Créer une partie</Text>
-              <View style={[styles.badge, { backgroundColor: colors.primary + '20' }]}>
-                <Text style={[styles.badgeText, { color: colors.primary }]}>Hôte</Text>
+              <View style={[styles.badge, { backgroundColor: 'rgba(245,196,67,0.18)' }]}>
+                <Text style={[styles.badgeText, { color: colors.gold }]}>Hôte</Text>
               </View>
             </View>
             <Text style={styles.choiceDesc}>
               Génère un QR code, ton ami le scanne pour rejoindre
             </Text>
           </View>
-          <Ionicons name="arrow-forward-circle" size={28} color={colors.primary} />
+          <Ionicons name="chevron-forward-circle" size={26} color={colors.gold} />
         </TouchableOpacity>
 
         {/* Invité via scan QR */}
@@ -62,27 +59,27 @@ export default function RoleSelectionScreen({ navigation }) {
           onPress={() => navigation.navigate('QRScan')}
           style={styles.choiceCard}
         >
-          <View style={[styles.choiceIcon, { backgroundColor: colors.secondary + '18' }]}>
-            <Ionicons name="camera" size={32} color={colors.secondary} />
+          <View style={[styles.choiceIcon, { backgroundColor: 'rgba(69,224,183,0.14)' }]}>
+            <Ionicons name="camera" size={30} color={colors.mint} />
           </View>
           <View style={styles.choiceContent}>
             <View style={styles.choiceHeader}>
               <Text style={styles.choiceTitle}>Rejoindre un ami</Text>
-              <View style={[styles.badge, { backgroundColor: colors.secondary + '20' }]}>
-                <Text style={[styles.badgeText, { color: colors.secondary }]}>Invité</Text>
+              <View style={[styles.badge, { backgroundColor: 'rgba(69,224,183,0.18)' }]}>
+                <Text style={[styles.badgeText, { color: colors.mint }]}>Invité</Text>
               </View>
             </View>
             <Text style={styles.choiceDesc}>
               Scanne le QR code affiché sur son téléphone
             </Text>
           </View>
-          <Ionicons name="arrow-forward-circle" size={28} color={colors.secondary} />
+          <Ionicons name="chevron-forward-circle" size={26} color={colors.mint} />
         </TouchableOpacity>
       </View>
 
       {/* Hint en bas */}
       <View style={styles.hintBox}>
-        <Ionicons name="flash" size={20} color={colors.info} />
+        <Ionicons name="flash" size={20} color={colors.lilac} />
         <Text style={styles.hintText}>
           Aucun Wi-Fi, ni box, ni données mobiles nécessaires : la connexion se
           fait directement entre les deux téléphones.
@@ -104,12 +101,6 @@ export default function RoleSelectionScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
-  header: {
-    paddingTop: 60,
-    paddingHorizontal: spacing.xl,
-    paddingBottom: spacing.md,
-  },
-
   hero: {
     alignItems: 'center',
     paddingHorizontal: spacing.xl,
@@ -120,17 +111,19 @@ const styles = StyleSheet.create({
     marginBottom: spacing.xl,
   },
   heroIconCircle: {
-    width: 96,
-    height: 96,
+    width: 92,
+    height: 92,
     borderRadius: borderRadius.full,
-    backgroundColor: colors.primary,
+    backgroundColor: colors.gold,
     alignItems: 'center',
     justifyContent: 'center',
-    ...shadows.lg,
+    borderWidth: 3,
+    borderColor: colors.goldLight,
+    ...shadows.gold,
   },
   title: {
     fontSize: typography.sizes.xxl,
-    fontWeight: typography.weights.extrabold,
+    fontFamily: typography.fonts.display,
     color: colors.text.primary,
     marginBottom: spacing.sm,
     textAlign: 'center',
@@ -138,6 +131,7 @@ const styles = StyleSheet.create({
   },
   subtitle: {
     fontSize: typography.sizes.md,
+    fontFamily: typography.fonts.sans,
     color: colors.text.secondary,
     textAlign: 'center',
   },
@@ -149,22 +143,19 @@ const styles = StyleSheet.create({
   choiceCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.surface,
+    backgroundColor: 'rgba(255,255,255,0.05)',
     padding: spacing.lg,
-    borderRadius: borderRadius.xxl,
+    borderRadius: 26,
     gap: spacing.md,
-    borderWidth: 2,
-    borderColor: colors.border.light,
-    borderBottomWidth: 5,
-    borderBottomColor: colors.border.medium,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.10)',
+    borderBottomWidth: 4,
+    borderBottomColor: 'rgba(0,0,0,0.35)',
     ...shadows.md,
   },
-  disabled: {
-    opacity: 0.6,
-  },
   choiceIcon: {
-    width: 60,
-    height: 60,
+    width: 58,
+    height: 58,
     borderRadius: borderRadius.lg,
     alignItems: 'center',
     justifyContent: 'center',
@@ -180,20 +171,25 @@ const styles = StyleSheet.create({
   },
   choiceTitle: {
     fontSize: typography.sizes.lg,
-    fontWeight: typography.weights.bold,
+    fontFamily: typography.fonts.displayBold,
     color: colors.text.primary,
   },
   badge: {
     paddingHorizontal: spacing.sm,
     paddingVertical: 2,
     borderRadius: borderRadius.full,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.14)',
   },
   badgeText: {
     fontSize: typography.sizes.xs,
-    fontWeight: typography.weights.bold,
+    fontFamily: typography.fonts.sansBold,
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
   },
   choiceDesc: {
     fontSize: typography.sizes.sm,
+    fontFamily: typography.fonts.sans,
     color: colors.text.secondary,
     lineHeight: 18,
   },
@@ -205,14 +201,16 @@ const styles = StyleSheet.create({
     marginHorizontal: spacing.xl,
     marginTop: spacing.xxl,
     padding: spacing.md,
-    backgroundColor: colors.info + '12',
+    backgroundColor: 'rgba(179,157,255,0.12)',
     borderRadius: borderRadius.lg,
+    borderWidth: 1,
+    borderColor: 'rgba(179,157,255,0.25)',
   },
   hintText: {
     flex: 1,
     fontSize: typography.sizes.sm,
-    color: colors.info,
-    fontWeight: typography.weights.medium,
+    fontFamily: typography.fonts.sans,
+    color: colors.lilac,
   },
 
   manualLink: {
@@ -225,8 +223,8 @@ const styles = StyleSheet.create({
   },
   manualLinkText: {
     fontSize: typography.sizes.xs,
+    fontFamily: typography.fonts.sansSemibold,
     color: colors.text.tertiary,
-    fontWeight: typography.weights.semibold,
     textDecorationLine: 'underline',
   },
 });

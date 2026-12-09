@@ -71,9 +71,14 @@ export const connectToHost = (ipAddress, port = 8080) => {
  */
 export const sendToHost = (type, payload = {}) => {
   if (socket) {
-    const message = createMessage(type, payload) + '\n';
-    socket.write(message);
-    return true;
+    try {
+      const message = createMessage(type, payload) + '\n';
+      socket.write(message);
+      return true;
+    } catch (error) {
+      console.warn('Envoi impossible (socket fermée ?):', error?.message);
+      return false;
+    }
   }
   console.warn('Pas de connexion à l\'hôte');
   return false;
@@ -97,9 +102,18 @@ export const setGuestHandlers = (newHandlers) => {
  */
 export const disconnect = () => {
   if (socket) {
-    socket.destroy();
+    try {
+      socket.destroy();
+    } catch (error) {
+      // socket déjà fermée
+    }
     socket = null;
   }
+  handlers = {
+    onMessage: null,
+    onConnection: null,
+    onDisconnection: null,
+  };
 };
 
 /**

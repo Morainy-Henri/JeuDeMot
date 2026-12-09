@@ -8,9 +8,9 @@ import { colors, borderRadius } from '../styles/theme';
  * RoundIconButton — Petit bouton circulaire "cartoon 3D" (retour, fermer, etc.)
  */
 const PALETTES = {
-  neutral: { top: ['#FFFFFF', '#F1F5F9'], rim: '#CBD5E1', icon: colors.text.primary },
-  primary: { top: ['#818CF8', '#6366F1'], rim: '#3730A3', icon: colors.white },
-  danger: { top: ['#F87171', '#EF4444'], rim: '#991B1B', icon: colors.white },
+  neutral: { top: [colors.surfaceHover, colors.surface], rim: colors.backgroundDeep, icon: colors.gold },
+  primary: { top: ['#FFDA78', '#F5C443'], rim: '#A97512', icon: colors.ink },
+  danger: { top: ['#FF7EA6', '#F45C87'], rim: '#A21B47', icon: '#FFF5F8' },
 };
 
 export default function RoundIconButton({

@@ -194,7 +194,7 @@ export default function GameInput({
               <Ionicons
                 name="paper-plane"
                 size={20}
-                color={canSend ? colors.white : colors.text.tertiary}
+                color={canSend ? colors.ink : colors.text.tertiary}
               />
             </LinearGradient>
           </TouchableOpacity>
